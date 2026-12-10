@@ -1,0 +1,39 @@
+[project]
+name = "varotra-sav"
+version = "0.1.0"
+description = "Assistant SAV Varotra Mahomby : RAG + serveurs MCP"
+requires-python = ">=3.12,<3.13"
+
+[tool.poetry]
+package-mode = false
+
+[[tool.poetry.source]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+priority = "explicit"
+
+[tool.poetry.dependencies]
+python = ">=3.12,<3.13"
+torch = { version = "^2.5", source = "pytorch-cpu" }
+openai = "^3.66.0"
+mcp = "^2.3.0"
+chromadb = "^1.5.9"
+sentence-transformers = "^6.3.0"
+pypdf = "^7.3.1"
+fastapi = "^0.166.0"
+uvicorn = {extras = ["standard"], version = "^0.56.0"}
+python-dotenv = "^1.2.4"
+pyyaml = "^6.0.4"
+httpx = "^0.29.0"
+python-multipart = "^0.0.34"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[dependency-groups]
+dev = [
+    "pytest (>=9.2.0,<10.0.0)",
+    "pytest-asyncio (>=1.5.0,<2.0.0)",
+    "fpdf2 (>=2.9.0,<3.0.0)"
+]

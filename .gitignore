@@ -1,0 +1,17 @@
+# Secrets et environnement
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Données générées
+data/db/*.db
+data/chroma/
+logs/*.jsonl
+eval/reports/*.md
+
+# Fichiers privés
+PRIVATE/
+CLAUDE.md
+.claude/
