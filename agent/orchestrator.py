@@ -28,7 +28,7 @@ from mcp.client.stdio import StdioServerParameters
 
 from agent.config import AGENT_MODEL, MAX_STEPS, MAX_TOOL_OUTPUT_CHARS, ROOT_DIR, SERVICES_URL, TOOL_TIMEOUT_SECONDS
 from agent.llm import complete
-from agent.prompts import AGENT_PROMPT, MAX_STEPS_MESSAGE, OUT_OF_SCOPE_MESSAGE
+from agent.prompts import AGENT_PROMPT, MAX_STEPS_MESSAGE, OUT_OF_SCOPE_MESSAGE, UNAVAILABLE_NOTE
 from agent.rag.retrieve import search_policies
 from agent.registry import ToolInfo, build_registry, tools_for_categories, validate_arguments
 from agent.router import RouteDecision, route_question
@@ -145,6 +145,12 @@ class Assistant:
     async def _agent_loop(self, session: Session, question: str, decision: RouteDecision, turn: Turn) -> str:
         """Boucle de tool calling, bornée par MAX_STEPS."""
         system_prompt = AGENT_PROMPT.format(customer_id=session.customer_id, today=date.today().isoformat())
+        # Catégorie demandée par le routeur mais sans outil disponible (serveur arrêté) → on le dit à l'agent
+        available = {info.category for info in self.registry.values()}
+        unavailable = [category for category in decision.categories if category not in available]
+        if unavailable:
+            system_prompt += UNAVAILABLE_NOTE.format(categories=", ".join(unavailable))
+            log_event("erreur", session.session_id, detail=f"catégories indisponibles : {unavailable}")
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": system_prompt},
             *session.history,

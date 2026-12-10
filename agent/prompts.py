@@ -58,6 +58,12 @@ OUT_OF_SCOPE_MESSAGE: str = (
     "Votre question sort de ce périmètre, je ne peux donc pas y répondre."
 )
 
+UNAVAILABLE_NOTE: str = """
+
+INCIDENT TECHNIQUE EN COURS : les outils de la catégorie « {categories} » sont temporairement indisponibles
+(calcul du remboursement / conversion de devises si « services »). Dis-le clairement au client, propose-lui
+de réessayer dans quelques minutes, et ne fais aucun calcul toi-même."""
+
 MAX_STEPS_MESSAGE: str = (
     "Je n'ai pas réussi à finaliser la réponse (trop d'étapes nécessaires). "
     "Pouvez-vous reformuler votre question, ou la découper en plusieurs questions plus simples ?"

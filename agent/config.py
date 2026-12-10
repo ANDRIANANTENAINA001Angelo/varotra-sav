@@ -40,7 +40,7 @@ EMBEDDING_MODEL: str = os.getenv("EMBEDDING_MODEL", "intfloat/multilingual-e5-sm
 CHROMA_COLLECTION: str = os.getenv("CHROMA_COLLECTION", "politiques_sav")
 CHUNK_MAX_TOKENS: int = int(os.getenv("CHUNK_MAX_TOKENS", "300"))
 RETRIEVAL_TOP_K: int = int(os.getenv("RETRIEVAL_TOP_K", "5"))
-SIMILARITY_THRESHOLD: float = float(os.getenv("SIMILARITY_THRESHOLD", "0.80"))
+SIMILARITY_THRESHOLD: float = float(os.getenv("SIMILARITY_THRESHOLD", "0.84"))
 
 # --- Serveurs MCP ---
 SERVICES_HOST: str = os.getenv("SERVICES_HOST", "127.0.0.1")
