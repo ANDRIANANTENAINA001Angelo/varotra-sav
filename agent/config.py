@@ -25,6 +25,8 @@ def _get_bool(name: str, default: bool) -> bool:
 OPENAI_API_KEY: str = os.getenv("OPENAI_API_KEY", "")
 ROUTER_MODEL: str = os.getenv("ROUTER_MODEL", "gpt-4.1-mini")
 AGENT_MODEL: str = os.getenv("AGENT_MODEL", "gpt-5.4-nano")
+# Effort de raisonnement des modèles GPT-5 ; l'API Chat Completions n'accepte que « none » avec des tools
+REASONING_EFFORT: str = os.getenv("REASONING_EFFORT", "none")
 LLM_TIMEOUT_SECONDS: float = float(os.getenv("LLM_TIMEOUT_SECONDS", "60"))
 
 # --- Chemins ---
@@ -50,7 +52,7 @@ HTTP_TIMEOUT_SECONDS: float = float(os.getenv("HTTP_TIMEOUT_SECONDS", "5"))
 # --- Agent ---
 MAX_STEPS: int = int(os.getenv("MAX_STEPS", "6"))
 TOOL_TIMEOUT_SECONDS: float = float(os.getenv("TOOL_TIMEOUT_SECONDS", "15"))
-MAX_TOOL_OUTPUT_CHARS: int = int(os.getenv("MAX_TOOL_OUTPUT_CHARS", "4000"))
+MAX_TOOL_OUTPUT_CHARS: int = int(os.getenv("MAX_TOOL_OUTPUT_CHARS", "8000"))
 HISTORY_MAX_MESSAGES: int = int(os.getenv("HISTORY_MAX_MESSAGES", "12"))
 
 # --- API web et protections de la démo publique ---

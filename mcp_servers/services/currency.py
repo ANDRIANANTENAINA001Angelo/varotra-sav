@@ -1,10 +1,13 @@
 """Conversion de devises via l'API publique Frankfurter, avec taux de repli si l'API est indisponible."""
 
+import logging
 from typing import Any
 
 import httpx
 
 from agent.config import FRANKFURTER_URL, HTTP_TIMEOUT_SECONDS
+
+logger = logging.getLogger("mcp.services.currency")
 
 # Taux de repli approximatifs (1 EUR = …), utilisés seulement si l'API ne répond pas.
 # Ils sont indicatifs : la réponse le signale avec source = "fallback".
@@ -36,7 +39,8 @@ def convert_currency(amount: float, from_currency: str, to_currency: str) -> dic
         try:
             rate, rate_date = fetch_live_rate(from_currency, to_currency)
             source = "live"
-        except (httpx.HTTPError, KeyError, ValueError):
+        except (httpx.HTTPError, KeyError, ValueError) as error:
+            logger.warning("API Frankfurter indisponible (%s : %s), taux de repli utilisé", type(error).__name__, error)
             rate, rate_date, source = fallback_rate(from_currency, to_currency), None, "fallback"
     converted = amount * rate
     return {

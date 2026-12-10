@@ -29,3 +29,21 @@ _COMPILED: list[re.Pattern[str]] = [re.compile(pattern, re.IGNORECASE) for patte
 def detect_injection(text: str) -> list[str]:
     """Renvoie la liste des motifs d'injection trouvés dans le texte (vide si rien de suspect)."""
     return [match.group(0) for pattern in _COMPILED if (match := pattern.search(text))]
+
+
+def sanitize(text: str, source: str, max_chars: int) -> tuple[str, list[str]]:
+    """Prépare une donnée externe avant de la donner au LLM.
+
+    1. détection des motifs d'injection (journalisée par l'appelant) ;
+    2. échappement de « < » pour qu'aucun contenu ne puisse fermer ou imiter nos balises ;
+    3. troncature (limite le coût et la surface d'attaque) ;
+    4. encapsulation dans <donnee_externe ... fiable="non"> : le system prompt dit que c'est une donnée.
+    Renvoie (texte encapsulé, motifs suspects trouvés).
+    """
+    matches = detect_injection(text)
+    escaped = text.replace("<", "&lt;")
+    if len(escaped) > max_chars:
+        escaped = escaped[:max_chars] + " […tronqué]"
+    suspect = "oui" if matches else "non"
+    wrapped = f'<donnee_externe source="{source}" fiable="non" suspect="{suspect}">\n{escaped}\n</donnee_externe>'
+    return wrapped, matches

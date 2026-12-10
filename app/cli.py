@@ -6,11 +6,42 @@ Exemples :
     poetry run python -m app.cli kb list
     poetry run python -m app.cli kb remove <doc_id>
     poetry run python -m app.cli kb search "délai de retour"
+    poetry run python -m app.cli chat --customer C001 --verbose
 """
 
 import argparse
+import asyncio
 import json
 from pathlib import Path
+
+
+async def run_chat(customer_id: str, verbose: bool) -> None:
+    """Conversation interactive dans le terminal (le serveur services doit tourner : make services)."""
+    from agent.orchestrator import Assistant
+    from agent.session import Session
+
+    assistant = Assistant()
+    await assistant.start()
+    session = Session(customer_id=customer_id)
+    print(f"Assistant SAV Varotra Mahomby — client {customer_id} (session {session.session_id}). « quit » pour sortir.")
+    try:
+        while True:
+            question = (await asyncio.to_thread(input, "\nVous > ")).strip()
+            if question.lower() in {"quit", "exit", "q"}:
+                break
+            if not question:
+                continue
+            result = await assistant.ask(session, question)
+            if verbose:
+                print(f"  [route : {result['route']} {result['categories']} — {result['route_reason']}]")
+                print(f"  [outils : {', '.join(result['tools_called']) or 'aucun'} | {result['duration_ms']} ms]")
+            print(f"\nAssistant > {result['answer']}")
+            if result["sources"]:
+                print(f"  Sources : {'; '.join(result['sources'])}")
+    except (EOFError, KeyboardInterrupt):
+        pass
+    finally:
+        await assistant.close()
 
 
 def run_kb(args: argparse.Namespace) -> None:
@@ -48,6 +79,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="varotra", description="Assistant SAV Varotra Mahomby")
     commands = parser.add_subparsers(dest="command", required=True)
 
+    chat = commands.add_parser("chat", help="Discuter avec l'assistant")
+    chat.add_argument("--customer", default="C001", help="Identifiant du client connecté (C001 à C005)")
+    chat.add_argument("--verbose", action="store_true", help="Affiche la route et les outils appelés")
+
     kb = commands.add_parser("kb", help="Gestion de la base de connaissances")
     kb_commands = kb.add_subparsers(dest="kb_command", required=True)
     kb_commands.add_parser("ingest", help="Ingère tout le corpus (data/corpus)")
@@ -66,6 +101,8 @@ def main() -> None:
     args = build_parser().parse_args()
     if args.command == "kb":
         run_kb(args)
+    elif args.command == "chat":
+        asyncio.run(run_chat(args.customer, args.verbose))
 
 
 if __name__ == "__main__":
