@@ -15,3 +15,6 @@ eval/reports/*.md
 PRIVATE/
 CLAUDE.md
 .claude/
+
+# Documents ajoutés via la page admin
+data/uploads/
