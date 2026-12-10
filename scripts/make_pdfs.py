@@ -4,6 +4,7 @@ Usage : poetry run python -m scripts.make_pdfs
 Les PDF générés sont commités : ils font partie du corpus livré.
 """
 
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fpdf import FPDF
@@ -18,6 +19,8 @@ UNICODE_FONT: Path = Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
 def markdown_to_pdf(source: Path, target: Path) -> None:
     """Convertit un Markdown très simple (titres #, listes -, paragraphes) en PDF."""
     pdf = FPDF()
+    # Date fixe : régénérer un PDF identique donne les mêmes octets (même hash → pas de réindexation)
+    pdf.set_creation_date(datetime(2026, 1, 1, tzinfo=timezone.utc))
     pdf.set_auto_page_break(auto=True, margin=15)
     if UNICODE_FONT.exists():
         pdf.add_font("corpus", "", str(UNICODE_FONT))

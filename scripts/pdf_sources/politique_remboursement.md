@@ -7,6 +7,7 @@ Version en vigueur depuis le 1er janvier 2026. Cette politique précise le monta
 Le pourcentage remboursé dépend du motif et du nombre de jours écoulés depuis la livraison :
 - Produit défectueux ou endommagé à la livraison : remboursement à 100 %, quel que soit le délai, si les conditions de la politique de retours sont respectées.
 - Colis non reçu (perte confirmée après enquête du transporteur) : remboursement à 100 %.
+- Article non conforme à la commande ou article manquant dans le colis : remboursement à 100 % de l'article concerné.
 - Retour classique (changement d'avis) effectué dans les 14 jours après la livraison : remboursement à 100 %.
 - Retour classique effectué entre le 15e et le 30e jour après la livraison : remboursement à 80 %.
 - Retour classique effectué au-delà de 30 jours après la livraison : aucun remboursement (0 %).
