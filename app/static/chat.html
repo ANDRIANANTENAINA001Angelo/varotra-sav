@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Varotra Mahomby — Assistant SAV</title>
+  <style>
+    :root { --brand: #0b6e4f; --muted: #667085; --bg: #f5f7f6; --border: #d9dfdc; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: #1d2939; }
+    header { background: var(--brand); color: #fff; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+    header h1 { font-size: 1.1rem; margin: 0; }
+    header label { font-size: .9rem; }
+    select, input, button { font: inherit; }
+    select { padding: 6px; border-radius: 6px; border: none; }
+    main { max-width: 860px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; height: calc(100vh - 60px); }
+    #log { flex: 1; overflow-y: auto; padding: 8px 0; }
+    .msg { margin: 10px 0; padding: 12px 14px; border-radius: 10px; max-width: 90%; white-space: pre-wrap; line-height: 1.45; }
+    .user { background: var(--brand); color: #fff; margin-left: auto; }
+    .bot { background: #fff; border: 1px solid var(--border); }
+    .error { background: #fff4f2; border: 1px solid #f2b8ad; }
+    .meta { font-size: .78rem; color: var(--muted); margin-top: 8px; white-space: normal; }
+    .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; background: #e7f3ee; color: var(--brand); font-weight: 600; margin-right: 6px; }
+    .confirm { margin-top: 8px; display: flex; gap: 8px; }
+    .confirm button { padding: 6px 14px; border-radius: 6px; border: 1px solid var(--brand); background: #fff; color: var(--brand); cursor: pointer; }
+    form { display: flex; gap: 8px; padding-top: 8px; }
+    #question { flex: 1; padding: 12px; border-radius: 8px; border: 1px solid var(--border); }
+    #send { padding: 0 18px; border-radius: 8px; border: none; background: var(--brand); color: #fff; cursor: pointer; }
+    #send:disabled { opacity: .5; cursor: wait; }
+    .examples { font-size: .85rem; color: var(--muted); }
+    .examples button { font-size: .8rem; margin: 3px 4px 0 0; padding: 4px 8px; border-radius: 12px; border: 1px solid var(--border); background: #fff; cursor: pointer; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Varotra Mahomby — Assistant SAV</h1>
+  <label>Client connecté (authentification simulée) :
+    <select id="customer"></select>
+  </label>
+</header>
+<main>
+  <div class="examples" id="examples">Exemples :</div>
+  <div id="log" aria-live="polite"></div>
+  <form id="form">
+    <input id="question" autocomplete="off" maxlength="1000" placeholder="Posez votre question (commande, livraison, retour, remboursement…)" required>
+    <button id="send" type="submit">Envoyer</button>
+  </form>
+</main>
+<script>
+  const EXAMPLES = [
+    "Combien de temps ai-je pour retourner un article ?",
+    "Où en est ma commande VM-1002 ?",
+    "Ma commande VM-1001 est arrivée abîmée : combien serai-je remboursé, et combien ça fait en ariary ?",
+    "Ouvre une réclamation pour VM-1001 : le bol du mixeur est fissuré.",
+    "Proposez-vous une garantie de 5 ans ?",
+    "Quelle est la recette du romazava ?",
+  ];
+  const log = document.getElementById("log");
+  const form = document.getElementById("form");
+  const input = document.getElementById("question");
+  const sendButton = document.getElementById("send");
+  const customerSelect = document.getElementById("customer");
+  let sessionId = null;
+
+  function addMessage(text, kind) {
+    const div = document.createElement("div");
+    div.className = "msg " + kind;
+    div.textContent = text;  // textContent : jamais d'HTML injecté depuis la réponse
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+    return div;
+  }
+
+  function addMeta(container, data) {
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    const badge = document.createElement("span");
+    badge.className = "badge";
+    badge.textContent = data.route;
+    meta.appendChild(badge);
+    const parts = [];
+    if (data.categories && data.categories.length) parts.push("catégories : " + data.categories.join(", "));
+    parts.push("outils : " + (data.tools_called.length ? data.tools_called.join(", ") : "aucun"));
+    parts.push(data.duration_ms + " ms");
+    if (data.sources && data.sources.length) parts.push("sources consultées : " + data.sources.join(" ; "));
+    if (data.route_reason) parts.push("raison du routage : " + data.route_reason);
+    meta.appendChild(document.createTextNode(parts.join(" · ")));
+    container.appendChild(meta);
+  }
+
+  function addConfirmButtons(container) {
+    const box = document.createElement("div");
+    box.className = "confirm";
+    for (const answer of ["oui", "non"]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = answer === "oui" ? "Oui, confirmer" : "Non, annuler";
+      button.onclick = () => { box.remove(); ask(answer); };
+      box.appendChild(button);
+    }
+    container.appendChild(box);
+  }
+
+  async function ask(question) {
+    addMessage(question, "user");
+    sendButton.disabled = true;
+    const waiting = addMessage("…", "bot");
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customer_id: customerSelect.value, question, session_id: sessionId }),
+      });
+      const data = await response.json();
+      waiting.remove();
+      if (!response.ok) {
+        const detail = typeof data.detail === "string" ? data.detail : "Requête invalide.";
+        addMessage(detail, "bot error");
+        return;
+      }
+      sessionId = data.session_id;
+      const bubble = addMessage(data.answer, "bot");
+      addMeta(bubble, data);
+      if (data.pending_action) addConfirmButtons(bubble);
+    } catch (error) {
+      waiting.remove();
+      addMessage("Le serveur ne répond pas. Réessayez dans un instant.", "bot error");
+    } finally {
+      sendButton.disabled = false;
+      input.focus();
+    }
+  }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const question = input.value.trim();
+    if (!question) return;
+    input.value = "";
+    ask(question);
+  });
+
+  customerSelect.addEventListener("change", () => {
+    sessionId = null;  // changer de client = nouvelle session
+    log.innerHTML = "";
+    addMessage("Vous êtes maintenant connecté en tant que " + customerSelect.selectedOptions[0].textContent + ".", "bot");
+  });
+
+  for (const example of EXAMPLES) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = example;
+    button.onclick = () => ask(example);
+    document.getElementById("examples").appendChild(button);
+  }
+
+  fetch("/api/customers").then((r) => r.json()).then((customers) => {
+    for (const customer of customers) {
+      const option = document.createElement("option");
+      option.value = customer.id;
+      option.textContent = `${customer.id} — ${customer.name} (${customer.country})`;
+      customerSelect.appendChild(option);
+    }
+    addMessage("Bonjour ! Je suis l'assistant SAV de Varotra Mahomby. Comment puis-je vous aider ?", "bot");
+  });
+</script>
+</body>
+</html>

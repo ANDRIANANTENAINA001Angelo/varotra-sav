@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Varotra Mahomby — Base de connaissances</title>
+  <style>
+    :root { --brand: #0b6e4f; --muted: #667085; --border: #d9dfdc; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #f5f7f6; color: #1d2939; }
+    header { background: var(--brand); color: #fff; padding: 14px 20px; }
+    header h1 { font-size: 1.1rem; margin: 0; }
+    main { max-width: 900px; margin: 0 auto; padding: 20px; }
+    section { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; margin-bottom: 18px; }
+    h2 { font-size: 1rem; margin-top: 0; }
+    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+    code { font-size: .85rem; }
+    button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--brand); background: var(--brand); color: #fff; cursor: pointer; }
+    button.danger { background: #fff; color: #b42318; border-color: #b42318; }
+    #report { white-space: pre-wrap; font-size: .9rem; margin-top: 12px; }
+    .warn { color: #b42318; }
+    .hint { color: var(--muted); font-size: .85rem; }
+  </style>
+</head>
+<body>
+<header><h1>Varotra Mahomby — Administration de la base de connaissances</h1></header>
+<main>
+  <section>
+    <h2>Ajouter un document</h2>
+    <form id="upload">
+      <input type="file" id="file" accept=".pdf,.md,.txt" required>
+      <button type="submit">Ajouter et indexer</button>
+    </form>
+    <p class="hint">Formats : PDF, Markdown, texte — 5 Mo maximum. Le document est indexé immédiatement.
+      Les passages suspects (tentative d'injection de prompt) ne sont pas indexés.</p>
+    <div id="report"></div>
+  </section>
+  <section>
+    <h2>Documents indexés</h2>
+    <table>
+      <thead><tr><th>Fichier</th><th>Format</th><th>Chunks</th><th>doc_id</th><th></th></tr></thead>
+      <tbody id="documents"></tbody>
+    </table>
+  </section>
+  <p class="hint"><a href="/chat">← Retour au chat</a></p>
+</main>
+<script>
+  const report = document.getElementById("report");
+
+  async function loadDocuments() {
+    const response = await fetch("/api/admin/documents");
+    const documents = await response.json();
+    const body = document.getElementById("documents");
+    body.innerHTML = "";
+    for (const doc of documents) {
+      const row = document.createElement("tr");
+      for (const value of [doc.filename, doc.format, doc.chunks]) {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.appendChild(cell);
+      }
+      const idCell = document.createElement("td");
+      const code = document.createElement("code");
+      code.textContent = doc.doc_id;
+      idCell.appendChild(code);
+      row.appendChild(idCell);
+      const actionCell = document.createElement("td");
+      const button = document.createElement("button");
+      button.className = "danger";
+      button.textContent = "Supprimer";
+      button.onclick = () => removeDocument(doc);
+      actionCell.appendChild(button);
+      row.appendChild(actionCell);
+      body.appendChild(row);
+    }
+  }
+
+  async function removeDocument(doc) {
+    if (!confirm(`Supprimer « ${doc.filename} » de la base de connaissances ?`)) return;
+    const response = await fetch(`/api/admin/documents/${doc.doc_id}`, { method: "DELETE" });
+    const data = await response.json();
+    report.textContent = response.ok ? `${doc.filename} supprimé (${data.chunks_supprimes} chunks).` : data.detail;
+    loadDocuments();
+  }
+
+  document.getElementById("upload").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const file = document.getElementById("file").files[0];
+    if (!file) return;
+    const form = new FormData();
+    form.append("file", file);
+    report.textContent = "Indexation en cours…";
+    const response = await fetch("/api/admin/documents", { method: "POST", body: form });
+    const data = await response.json();
+    if (!response.ok) {
+      report.textContent = "Erreur : " + (typeof data.detail === "string" ? data.detail : "requête invalide");
+      return;
+    }
+    const labels = { indexe: "indexé", reindexe: "réindexé (nouvelle version)", deja_indexe: "déjà indexé (contenu identique)", rejete: "rejeté (aucun passage indexable)" };
+    report.textContent = `${data.filename} : ${labels[data.status] || data.status} — ${data.chunks} chunks.`;
+    for (const suspect of data.suspects || []) {
+      const line = document.createElement("div");
+      line.className = "warn";
+      line.textContent = `⚠ Passage ${suspect.chunk_index} non indexé (injection suspectée : ${suspect.motifs.join(", ")})`;
+      report.appendChild(line);
+    }
+    loadDocuments();
+  });
+
+  loadDocuments();
+</script>
+</body>
+</html>
