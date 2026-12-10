@@ -35,7 +35,7 @@ NOT_FOUND = "introuvable pour ce client (vérifiez le numéro)."
 @server.tool(annotations=READ_ONLY)
 def get_order(order_id: str, customer_id: str) -> dict:
     """Détail d'une commande (format VM-XXXX) : dates de commande et de livraison, montant des articles,
-    frais de livraison, devise de paiement, statut et articles."""
+    frais de livraison, devise de paiement, statut, articles et nombre de jours écoulés depuis la livraison."""
     order = db.get_order(order_id, customer_id)
     if order is None:
         raise ToolError(f"Commande {order_id} {NOT_FOUND}")

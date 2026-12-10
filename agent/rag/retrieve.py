@@ -20,12 +20,13 @@ SEARCH_POLICIES_TOOL: dict[str, Any] = {
             "livraison internationale, réclamations, FAQ SAV). Renvoie des extraits avec leur source "
             "et un score de similarité. À utiliser pour toute question sur les règles, délais, "
             "pourcentages, conditions ou procédures. Si aucun extrait n'est renvoyé, l'information "
-            "n'est pas dans le corpus."
+            "n'est pas dans le corpus. Pose une question courte et ciblée sur UN sujet (ex. « délai pour "
+            "retourner un article », « frais de livraison remboursés ») ; fais plusieurs recherches si besoin."
         ),
         "parameters": {
             "type": "object",
             "properties": {
-                "query": {"type": "string", "description": "La question reformulée en français, précise et autonome."}
+                "query": {"type": "string", "description": "Question courte en français (5 à 12 mots), sans le nom de l'entreprise."}
             },
             "required": ["query"],
             "additionalProperties": False,

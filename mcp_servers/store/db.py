@@ -26,9 +26,12 @@ def connect(read_only: bool = True) -> sqlite3.Connection:
 
 
 def _order_row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
-    """Convertit une ligne de commande en dictionnaire (articles décodés depuis JSON)."""
+    """Convertit une ligne de commande en dictionnaire (articles décodés, jours écoulés depuis la livraison)."""
     order = dict(row)
     order["items"] = json.loads(order["items"])
+    # Calcul déterministe du délai écoulé : le LLM n'a pas à compter les jours lui-même
+    delivered_at = order.get("delivered_at")
+    order["jours_depuis_livraison"] = (date.today() - date.fromisoformat(delivered_at)).days if delivered_at else None
     return order
 
 

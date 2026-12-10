@@ -21,6 +21,7 @@ def temporary_database(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
 def test_customer_sees_own_order() -> None:
     order = db.get_order("VM-1001", "C001")
     assert order is not None and order["currency"] == "EUR"
+    assert order["jours_depuis_livraison"] == 3  # livrée il y a 3 jours dans le jeu de données
 
 
 def test_other_customer_order_is_not_found() -> None:
