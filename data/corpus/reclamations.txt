@@ -1,0 +1,32 @@
+PROCÉDURE DE RÉCLAMATION — VAROTRA MAHOMBY
+
+Une réclamation permet de signaler un problème sur une commande. Elle est identifiée par un numéro au format RC-XXXX, communiqué au client dès son ouverture.
+
+COMMENT OUVRIR UNE RÉCLAMATION
+
+La réclamation peut être ouverte par l'assistant SAV en ligne, par e-mail ou par téléphone. Le client doit fournir son numéro de commande (VM-XXXX), le motif de la réclamation et une description du problème. Pour un produit endommagé, des photos sont obligatoires.
+
+MOTIFS ACCEPTÉS
+
+Quatre motifs sont acceptés :
+- endommagé : l'article ou le colis est arrivé abîmé (signalement sous 7 jours après la livraison) ;
+- manquant : un ou plusieurs articles de la commande sont absents du colis ;
+- non conforme : l'article reçu ne correspond pas à la commande (modèle, taille, couleur) ;
+- non reçu : le colis n'a pas été livré alors que le délai de livraison de la zone est dépassé.
+Toute autre demande (changement d'avis, simple retour) relève de la politique de retours et non d'une réclamation.
+
+DÉLAIS DE TRAITEMENT
+
+Une réclamation reçoit une première réponse sous 48 heures ouvrées. Elle est traitée en 10 jours ouvrés au maximum. Pour le motif « non reçu », une enquête est ouverte auprès du transporteur ; elle dure jusqu'à 15 jours ouvrés supplémentaires.
+
+STATUTS D'UNE RÉCLAMATION
+
+- ouverte : la réclamation a été enregistrée, en attente de prise en charge ;
+- en cours : un conseiller analyse la réclamation ou une enquête transporteur est en cours ;
+- acceptée : la réclamation est fondée, un remboursement ou un remplacement va être émis ;
+- refusée : la réclamation n'est pas fondée (motif non accepté, délai dépassé, absence de preuve) ; la raison est communiquée au client ;
+- clôturée : le dossier est terminé (remboursement effectué, remplacement livré ou refus confirmé).
+
+UNE RÉCLAMATION PAR COMMANDE ET PAR MOTIF
+
+Si une réclamation est déjà ouverte pour la même commande et le même motif, il n'est pas nécessaire d'en ouvrir une nouvelle : le client peut suivre l'avancement avec son numéro RC-XXXX.
