@@ -1,0 +1,19 @@
+# Serveur MCP « services » (remboursement, devises) — écoute uniquement sur 127.0.0.1:8001
+[Unit]
+Description=Varotra Mahomby SAV - serveur MCP services
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=dev
+Group=dev
+WorkingDirectory=/home/dev/test
+EnvironmentFile=/home/dev/test/.env
+ExecStart=/home/dev/test/.venv/bin/python -m mcp_servers.services.server
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

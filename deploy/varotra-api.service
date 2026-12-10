@@ -1,0 +1,22 @@
+# API FastAPI (chat + admin) — le serveur MCP « store » est lancé par l'API en stdio
+[Unit]
+Description=Varotra Mahomby SAV - API FastAPI
+After=network-online.target varotra-services.service
+Wants=network-online.target varotra-services.service
+
+[Service]
+Type=simple
+User=dev
+Group=dev
+WorkingDirectory=/home/dev/test
+EnvironmentFile=/home/dev/test/.env
+# Modèle d'embeddings déjà en cache local : pas d'appel au Hub Hugging Face au démarrage
+Environment=HF_HUB_OFFLINE=1
+Environment=TOKENIZERS_PARALLELISM=false
+ExecStart=/home/dev/test/.venv/bin/uvicorn app.api:app --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

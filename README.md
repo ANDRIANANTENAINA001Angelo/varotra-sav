@@ -255,7 +255,23 @@ Internet ──HTTPS──> nginx (443, Let's Encrypt) ──> 127.0.0.1:8000  F
   10 questions par minute et par IP, plafond journalier global (`DAILY_CHAT_LIMIT`), questions de 1 000 caractères
   maximum, fichiers de 5 Mo maximum (pdf / md / txt), interrupteur `PUBLIC_DEMO_ENABLED` pour couper le chat
   sans arrêter le serveur.
-- Fichiers : `deploy/varotra-api.service`, `deploy/varotra-services.service`, `deploy/nginx-varotra.conf`.
+- Fichiers : `deploy/varotra-api.service`, `deploy/varotra-services.service`, `deploy/nginx-varotra.conf`
+  (site HTTPS), `deploy/nginx-varotra-http.conf` (HTTP seul, le temps d'obtenir le certificat),
+  `deploy/nginx-varotra-domaine.conf` (domaine personnel), `deploy/deploy.sh`.
+
+Première installation du site nginx (certificat Let's Encrypt par webroot, sans toucher aux autres sites) :
+
+```bash
+sudo install -m 644 deploy/nginx-varotra-http.conf /etc/nginx/sites-available/varotra.conf
+sudo ln -s /etc/nginx/sites-available/varotra.conf /etc/nginx/sites-enabled/varotra.conf
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot certonly --webroot -w /var/www/letsencrypt --cert-name varotra -d varotra.72-62-195-94.nip.io
+sudo install -m 644 deploy/nginx-varotra.conf /etc/nginx/sites-available/varotra.conf
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Le domaine personnel suit la même procédure avec `nginx-varotra-domaine.conf` (fichier `varotra-domaine.conf`,
+certificat `varotra-domaine`), une fois que son enregistrement DNS A pointe vers le VPS.
 
 Redéployer après un `git push` :
 
