@@ -307,18 +307,9 @@ make deploy    # = bash deploy/deploy.sh : git pull, poetry install --without de
 
 ## Méthode et outils
 
-<!-- À COMPLÉTER PAR ANGELO — exemple de format, remplacer chaque [ ] puis retirer ces balises de commentaire
+**Conception** : Analyse de l'énoncé et des objectifs attendus, choix du cas d’usage du SAV pour un e-commerce international et décisions d’architecture : 
+routeur basé sur un mini-LLM, deux serveurs MCP séparés selon les niveaux de privilège, RAG sous forme d’outil local et sécurité en couches.
 
-**Conception (par moi)** : [analyse de l'énoncé, choix du cas d'usage SAV, décisions d'architecture :
-routeur mini LLM, 2 serveurs MCP séparés par niveau de privilège, RAG en tool local, sécurité en couches].
+**Outils** : Python 3.12, Poetry, SDK OpenAI, SDK MCP officiel, Chroma, sentence-transformers, FastAPI, pytest, GitHub, VPS Linux.
 
-**Implémentation** : [ex. « code écrit avec l'assistance de Claude Code (Anthropic), à partir d'une
-spécification détaillée que j'ai rédigée ; chaque étape a été relue, testée et comprise avant d'être commitée »].
-
-**Outils** : [Python 3.12, Poetry, SDK OpenAI, SDK MCP officiel, Chroma, sentence-transformers, FastAPI,
-pytest, GitHub, VPS Linux + Caddy].
-
-**Temps passé** : [ex. ~X h de conception, ~Y h d'implémentation et de tests, ~Z h de documentation].
-
-**Ce que je referais autrement** : [une ou deux phrases].
--->
+**Ce que je referais autrement** : Dans un contexte plus large, je choisirais PostgreSQL avec pgvector. Si le budget le permet, je privilégierais également un modèle d’embedding d’OpenAI afin de bénéficier d’une meilleure qualité de vectorisation et d’une compréhension sémantique plus poussée qu’avec un modèle exécuté sur CPU.  
