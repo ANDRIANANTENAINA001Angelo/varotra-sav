@@ -11,6 +11,9 @@ Dispatcher (pour chaque tool call du LLM) :
 (4) injection de customer_id depuis la session (5) action → mise en attente + confirmation
 (6) exécution avec timeout, 1 nouvel essai pour les lectures (7) sanitize + encapsulation
 (8) log (9) résultat renvoyé au LLM (avec indicateur d'erreur).
+
+Progression : si un callback `progress` est fourni, chaque étape (routage, outil appelé,
+rédaction) lui est envoyée sous forme de dictionnaire ; l'API la relaie à la page de chat.
 """
 
 import asyncio
@@ -18,6 +21,7 @@ import json
 import re
 import sys
 import time
+from collections.abc import Awaitable, Callable
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from datetime import date
@@ -41,6 +45,29 @@ NO_PATTERN = re.compile(r"^\s*(non|no|annule|annuler|stop|pas maintenant)\b", re
 ORDER_ID_PATTERN = re.compile(r"\bVM-\d{4}\b", re.IGNORECASE)
 TECHNICAL_ERROR_MESSAGE = "Désolé, une erreur technique m'empêche de répondre pour le moment. Merci de réessayer."
 
+Progress = Callable[[dict[str, Any]], Awaitable[None]]
+
+
+def describe_tool_call(name: str, arguments: dict[str, Any]) -> str:
+    """Libellé compréhensible par le client de ce que fait l'agent (affiché pendant l'attente)."""
+    original = name.split("__")[-1]
+    order = arguments.get("order_id", "")
+    if original == "search_policies":
+        query = str(arguments.get("query", ""))[:80]
+        return f"Consultation des politiques : « {query} »"
+    if original == "convert_currency":
+        return (f"Conversion de {arguments.get('amount')} {arguments.get('from_currency')} "
+                f"en {arguments.get('to_currency')}")
+    labels = {
+        "get_order": f"Lecture de la commande {order}",
+        "get_shipment_status": f"Suivi de la livraison de {order}",
+        "list_customer_orders": "Recherche de vos commandes",
+        "get_claim_status": f"Consultation de la réclamation {arguments.get('claim_id', '')}",
+        "create_claim": f"Enregistrement de la réclamation sur {order}",
+        "compute_refund": "Calcul du remboursement",
+    }
+    return labels.get(original, "Consultation d'un service")
+
 
 @dataclass
 class Turn:
@@ -51,6 +78,16 @@ class Turn:
     sources: list[str] = field(default_factory=list)
     cache: dict[str, str] = field(default_factory=dict)  # déduplication des appels identiques
     pending_created: bool = False
+    progress: Progress | None = None
+
+    async def notify(self, event: dict[str, Any]) -> None:
+        """Envoie une étape au callback de progression (jamais bloquant pour la réponse)."""
+        if self.progress is None:
+            return
+        try:
+            await self.progress(event)
+        except Exception:  # un affichage raté ne doit pas faire échouer la réponse
+            logger.warning("Callback de progression en échec", exc_info=True)
 
 
 class Assistant:
@@ -94,12 +131,15 @@ class Assistant:
         await self.exit_stack.aclose()
 
     # ------------------------------------------------------------------ question
-    async def ask(self, session: Session, question: str) -> dict[str, Any]:
-        """Traite une question et renvoie la réponse avec la trace (route, tools, sources)."""
+    async def ask(self, session: Session, question: str, progress: Progress | None = None) -> dict[str, Any]:
+        """Traite une question et renvoie la réponse avec la trace (route, tools, sources).
+
+        progress : callback optionnel appelé à chaque étape (routage, outil, rédaction).
+        """
         started = time.perf_counter()
         log_event("question", session.session_id, customer_id=session.customer_id, question=question)
         try:
-            result = await self._handle(session, question)
+            result = await self._handle(session, question, progress)
         except Exception as error:  # filet de sécurité : l'agent ne plante jamais
             logger.exception("Erreur inattendue")
             log_event("erreur", session.session_id, detail=f"{type(error).__name__}: {error}")
@@ -112,9 +152,9 @@ class Assistant:
                   route=result["route"], tools=result["tools_called"])
         return result
 
-    async def _handle(self, session: Session, question: str) -> dict[str, Any]:
+    async def _handle(self, session: Session, question: str, progress: Progress | None = None) -> dict[str, Any]:
         """Logique principale : confirmation en attente, routage, puis agent."""
-        turn = Turn()
+        turn = Turn(progress=progress)
         # Une action attend la confirmation du client : « oui » l'exécute, « non » l'annule
         if session.pending_action:
             if YES_PATTERN.match(question):
@@ -125,7 +165,9 @@ class Assistant:
                 return self._result("Très bien, l'action a été annulée. Puis-je vous aider pour autre chose ?",
                                     RouteDecision(route="CONFIRMATION"), turn)
 
+        await turn.notify({"type": "etape", "label": "Analyse de votre question"})
         decision = await route_question(question, session.history)
+        await turn.notify({"type": "route", "route": decision.route, "categories": decision.categories})
         log_event("route_predite", session.session_id, route=decision.route, categories=decision.categories,
                   order_id=decision.order_id, reason=decision.reason, fallback=decision.fallback)
         if decision.route == "HORS_SUJET":
@@ -157,7 +199,9 @@ class Assistant:
             {"role": "user", "content": question},
         ]
         tools = tools_for_categories(self.registry, decision.categories)
-        for _step in range(MAX_STEPS):
+        for step in range(MAX_STEPS):
+            label = "Analyse des résultats" if step else "Choix des informations à consulter"
+            await turn.notify({"type": "etape", "label": label})
             message = await complete(AGENT_MODEL, messages, tools=tools or None)
             if not message.tool_calls:
                 return message.content or ""
@@ -218,6 +262,8 @@ class Assistant:
     async def _execute(self, session: Session, info: ToolInfo, arguments: dict[str, Any], turn: Turn) -> str:
         """Exécute un tool avec timeout (+1 essai pour les lectures), puis sanitize et log."""
         log_event("tool_call", session.session_id, tool=info.name, arguments=arguments)
+        await turn.notify({"type": "outil", "tool": info.name, "category": info.category,
+                           "label": describe_tool_call(info.name, arguments)})
         turn.tools_called.append(info.name)
         turn.categories_used.add(info.category)
         attempts = 2 if info.kind == "read" else 1

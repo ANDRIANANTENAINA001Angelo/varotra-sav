@@ -2,166 +2,555 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Varotra Mahomby — Assistant SAV</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0F2E33">
+  <title>Service après-vente — Varotra Mahomby</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&display=swap" rel="stylesheet">
   <style>
-    :root { --brand: #0b6e4f; --muted: #667085; --bg: #f5f7f6; --border: #d9dfdc; }
+    :root {
+      --ink: #0F2E33;          /* encre de lagon : texte, barre latérale */
+      --mist: #EEF3F1;         /* fond de page */
+      --paper: #FFFFFF;        /* surfaces */
+      --ravinala: #1D6B5C;     /* actions, messages du client */
+      --ravinala-dark: #154F44;
+      --vanilla: #F2C14E;      /* activité en cours, focus */
+      --rust: #B5432B;         /* erreurs */
+      --muted: #56696C;
+      --line: #D3DEDB;
+      --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+      --body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+      --rail: 300px;
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: #1d2939; }
-    header { background: var(--brand); color: #fff; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
-    header h1 { font-size: 1.1rem; margin: 0; }
-    header label { font-size: .9rem; }
-    select, input, button { font: inherit; }
-    select { padding: 6px; border-radius: 6px; border: none; }
-    main { max-width: 860px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; height: calc(100vh - 60px); }
-    #log { flex: 1; overflow-y: auto; padding: 8px 0; }
-    .msg { margin: 10px 0; padding: 12px 14px; border-radius: 10px; max-width: 90%; white-space: pre-wrap; line-height: 1.45; }
-    .user { background: var(--brand); color: #fff; margin-left: auto; }
-    .bot { background: #fff; border: 1px solid var(--border); }
-    .error { background: #fff4f2; border: 1px solid #f2b8ad; }
-    .meta { font-size: .78rem; color: var(--muted); margin-top: 8px; white-space: normal; }
-    .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; background: #e7f3ee; color: var(--brand); font-weight: 600; margin-right: 6px; }
-    .confirm { margin-top: 8px; display: flex; gap: 8px; }
-    .confirm button { padding: 6px 14px; border-radius: 6px; border: 1px solid var(--brand); background: #fff; color: var(--brand); cursor: pointer; }
-    form { display: flex; gap: 8px; padding-top: 8px; }
-    #question { flex: 1; padding: 12px; border-radius: 8px; border: 1px solid var(--border); }
-    #send { padding: 0 18px; border-radius: 8px; border: none; background: var(--brand); color: #fff; cursor: pointer; }
-    #send:disabled { opacity: .5; cursor: wait; }
-    .examples { font-size: .85rem; color: var(--muted); }
-    .examples button { font-size: .8rem; margin: 3px 4px 0 0; padding: 4px 8px; border-radius: 12px; border: 1px solid var(--border); background: #fff; cursor: pointer; }
+    html, body { height: 100%; }
+    body {
+      margin: 0; font-family: var(--body); font-size: 1rem; line-height: 1.55;
+      color: var(--ink); background: var(--mist);
+      display: grid; grid-template-columns: var(--rail) 1fr; height: 100dvh; overflow: hidden;
+    }
+    button, select, textarea { font: inherit; color: inherit; }
+    :focus-visible { outline: 3px solid var(--vanilla); outline-offset: 2px; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    /* ---------- barre latérale ---------- */
+    .rail {
+      background: var(--ink); color: #E4EEEB; padding: 28px 24px; display: flex; flex-direction: column; gap: 28px;
+      overflow-y: auto;
+    }
+    .brand { margin: 0; font-family: var(--display); font-weight: 700; font-size: 1.55rem; line-height: 1.05; letter-spacing: -0.01em; color: #fff; }
+    .brand span { display: block; font-weight: 500; font-size: 1rem; color: #A9C4BE; margin-top: 6px; letter-spacing: 0; }
+    .identity label { display: block; font-size: .875rem; color: #A9C4BE; margin-bottom: 6px; }
+    .customer-select {
+      width: 100%; padding: 10px 34px 10px 12px; border-radius: 10px; border: 1px solid #2B4D52;
+      background-color: #163B41; color: #fff; appearance: none; cursor: pointer;
+      background-image: linear-gradient(45deg, transparent 50%, #A9C4BE 50%), linear-gradient(135deg, #A9C4BE 50%, transparent 50%);
+      background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat;
+    }
+    .identity p { font-size: .8125rem; color: #8FAEA8; margin: 8px 0 0; }
+    .rail h2 { font-family: var(--display); font-weight: 500; font-size: 1rem; margin: 0 0 10px; color: #fff; }
+    .capabilities { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: .9375rem; color: #C9DBD7; }
+    .capabilities li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; }
+    .capabilities svg { width: 20px; height: 20px; margin-top: 2px; stroke: var(--vanilla); }
+    .rail footer { margin-top: auto; font-size: .8125rem; color: #8FAEA8; }
+
+    /* ---------- conversation ---------- */
+    .conversation { display: flex; flex-direction: column; min-width: 0; height: 100dvh; }
+    .topbar { display: none; }
+    #log { flex: 1; overflow-y: auto; padding: 32px 24px 16px; }
+    .thread { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+
+    .welcome { padding: 24px 0 8px; }
+    .welcome h2 { font-family: var(--display); font-weight: 700; font-size: clamp(1.6rem, 3.2vw, 2.25rem); line-height: 1.1; margin: 0 0 10px; letter-spacing: -0.015em; max-width: 22ch; }
+    .welcome p { margin: 0 0 20px; color: var(--muted); max-width: 56ch; }
+    .suggestions { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+    .suggestions button {
+      text-align: left; background: var(--paper); border: 1px solid var(--line); border-radius: 12px;
+      padding: 10px 14px; cursor: pointer; max-width: 100%; transition: border-color .15s, background-color .15s;
+    }
+    .suggestions button:hover { border-color: var(--ravinala); background: #F6FAF8; }
+
+    .message { max-width: min(68ch, 100%); }
+    .message.user {
+      align-self: flex-end; background: var(--ravinala); color: #fff; padding: 10px 16px;
+      border-radius: 18px 18px 4px 18px; white-space: pre-wrap; overflow-wrap: anywhere;
+    }
+    .message.bot { align-self: flex-start; display: grid; grid-template-columns: 34px 1fr; gap: 12px; width: 100%; }
+    .avatar {
+      width: 34px; height: 34px; border-radius: 50%; background: var(--ink); color: var(--vanilla);
+      display: grid; place-items: center; font-family: var(--display); font-weight: 700; font-size: .8125rem;
+    }
+    .bubble { background: var(--paper); border: 1px solid var(--line); border-radius: 4px 18px 18px 18px; padding: 12px 16px; min-width: 0; overflow-wrap: anywhere; }
+    .bubble.error { border-color: #E3B4A8; background: #FCF3F0; }
+    .bubble.error .answer { color: var(--rust); }
+    .answer p { margin: 0 0 10px; }
+    .answer p:last-child, .answer ul:last-child, .answer ol:last-child { margin-bottom: 0; }
+    .answer ul, .answer ol { margin: 0 0 10px; padding-left: 22px; }
+    .answer li { margin-bottom: 4px; }
+    .answer strong { font-weight: 700; }
+
+    /* fil d'activité : l'élément marquant de la page */
+    .typing { display: inline-flex; gap: 5px; padding: 6px 0 2px; }
+    .typing i { width: 8px; height: 8px; border-radius: 50%; background: var(--ravinala); opacity: .35; animation: bounce 1.2s infinite ease-in-out; }
+    .typing i:nth-child(2) { animation-delay: .15s; }
+    .typing i:nth-child(3) { animation-delay: .3s; }
+    @keyframes bounce { 0%, 80%, 100% { transform: translateY(0); opacity: .35; } 40% { transform: translateY(-5px); opacity: 1; } }
+    .steps { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; font-size: .9375rem; }
+    .step { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; color: var(--muted); }
+    .live .step { animation: appear .25s ease-out; }
+    .step .mark { width: 22px; height: 22px; display: grid; place-items: center; }
+    .step .mark svg { width: 18px; height: 18px; }
+    .step.current { color: var(--ink); }
+    .step.current .mark::before {
+      content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--vanilla);
+      box-shadow: 0 0 0 0 rgba(242, 193, 78, .7); animation: pulse 1.4s infinite;
+    }
+    .step.done .mark svg { stroke: var(--ravinala); }
+    .step .kind { font-size: .8125rem; color: var(--muted); }
+    .elapsed { font-size: .8125rem; color: var(--muted); margin-top: 8px; font-variant-numeric: tabular-nums; }
+    @keyframes pulse { 70% { box-shadow: 0 0 0 8px rgba(242, 193, 78, 0); } 100% { box-shadow: 0 0 0 0 rgba(242, 193, 78, 0); } }
+    @keyframes appear { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+    .sources { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .source { font-size: .8125rem; background: #EEF5F2; color: var(--ravinala-dark); border-radius: 8px; padding: 3px 9px; display: inline-flex; gap: 6px; align-items: center; }
+    .source svg { width: 14px; height: 14px; flex: none; }
+    details.trace { margin-top: 10px; font-size: .875rem; color: var(--muted); }
+    details.trace summary { cursor: pointer; width: fit-content; border-radius: 6px; }
+    details.trace summary:hover { color: var(--ink); }
+    details.trace .route { margin: 8px 0 0; }
+
+    .confirm { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .btn { border-radius: 10px; padding: 9px 16px; cursor: pointer; border: 1px solid var(--ravinala); background: var(--paper); color: var(--ravinala-dark); font-weight: 700; }
+    .btn.primary { background: var(--ravinala); color: #fff; }
+    .btn.primary:hover { background: var(--ravinala-dark); }
+
+    /* ---------- saisie ---------- */
+    .composer { padding: 12px 24px calc(16px + env(safe-area-inset-bottom)); }
+    .composer form {
+      max-width: 760px; margin: 0 auto; display: flex; gap: 8px; align-items: flex-end;
+      background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 8px 8px 8px 16px;
+      box-shadow: 0 6px 24px -12px rgba(15, 46, 51, .25);
+    }
+    .composer form:focus-within { border-color: var(--ravinala); }
+    #question { flex: 1; border: 0; resize: none; padding: 10px 0; max-height: 160px; background: transparent; line-height: 1.45; }
+    #question:focus { outline: none; }
+    #send {
+      width: 44px; height: 44px; flex: none; border-radius: 12px; border: 0; background: var(--ravinala); color: #fff;
+      cursor: pointer; display: grid; place-items: center;
+    }
+    #send:hover { background: var(--ravinala-dark); }
+    #send:disabled { background: #A7BDB8; cursor: wait; }
+    #send svg { width: 20px; height: 20px; }
+    #counter { margin-left: auto; }
+    .composer .hint { max-width: 760px; margin: 6px auto 0; font-size: .75rem; color: var(--muted); display: flex; justify-content: space-between; gap: 12px; }
+
+    /* ---------- mobile ---------- */
+    @media (max-width: 860px) {
+      body { grid-template-columns: 1fr; }
+      .rail { display: none; }
+      .topbar {
+        display: flex; align-items: center; gap: 12px; justify-content: space-between;
+        background: var(--ink); color: #fff; padding: 10px 14px; padding-top: calc(10px + env(safe-area-inset-top));
+      }
+      .topbar .brand { font-size: 1.125rem; }
+      .topbar .brand span { display: none; }
+      .topbar .customer-select { width: auto; max-width: 58%; padding-top: 7px; padding-bottom: 7px; font-size: .9375rem; }
+      #log { padding: 20px 14px 8px; }
+      .composer { padding-left: 12px; padding-right: 12px; }
+      .message.bot { grid-template-columns: 1fr; }
+      .avatar { display: none; }
+      .bubble { border-radius: 18px; }
+      .composer .hint span:first-child { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before { animation: none !important; transition: none !important; }
+      .typing i { opacity: .7; }
+    }
   </style>
 </head>
 <body>
-<header>
-  <h1>Varotra Mahomby — Assistant SAV</h1>
-  <label>Client connecté (authentification simulée) :
-    <select id="customer"></select>
-  </label>
-</header>
-<main>
-  <div class="examples" id="examples">Exemples :</div>
-  <div id="log" aria-live="polite"></div>
-  <form id="form">
-    <input id="question" autocomplete="off" maxlength="1000" placeholder="Posez votre question (commande, livraison, retour, remboursement…)" required>
-    <button id="send" type="submit">Envoyer</button>
-  </form>
+<aside class="rail" aria-label="Informations">
+  <h1 class="brand">Varotra Mahomby<span>Service après-vente</span></h1>
+
+  <div class="identity">
+    <label for="customer">Vous êtes connecté en tant que</label>
+    <select id="customer" class="customer-select"></select>
+    <p id="customer-note">Démonstration : choisissez un client fictif pour voir ses commandes.</p>
+  </div>
+
+  <div>
+    <h2>Ce que l'assistant fait pour vous</h2>
+    <ul class="capabilities">
+      <li><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8 12 3 3 8l9 5 9-5Z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>Suit vos commandes et vos livraisons</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M8 15h2M12 15h2M8 18h8"/></svg>Calcule vos remboursements, en euros, dollars ou ariary</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2Z"/><path d="M8 7h7M8 11h5"/></svg>Explique nos règles de retour et de livraison, en citant ses sources</li>
+      <li><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.4 17.5A2 2 0 0 0 4.1 20.5h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>Ouvre une réclamation, après votre confirmation</li>
+    </ul>
+  </div>
+
+  <footer>Les réponses s'appuient sur nos politiques et sur vos données de commande. Assistant de démonstration : les clients et les commandes sont fictifs.</footer>
+</aside>
+
+<main class="conversation">
+  <header class="topbar">
+    <p class="brand">Varotra Mahomby<span>Service après-vente</span></p>
+    <select id="customer-mobile" class="customer-select" aria-label="Client connecté"></select>
+  </header>
+
+  <div id="log" aria-live="polite" aria-relevant="additions">
+    <div class="thread" id="thread"></div>
+  </div>
+
+  <div class="composer">
+    <form id="form">
+      <label for="question" class="visually-hidden">Votre question</label>
+      <textarea id="question" rows="1" maxlength="1000" autocomplete="off" placeholder="Votre question : commande, livraison, retour, remboursement…" required></textarea>
+      <button id="send" type="submit" aria-label="Envoyer la question">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+    </form>
+    <div class="hint"><span>Entrée pour envoyer, Maj + Entrée pour aller à la ligne</span><span id="counter">0 / 1000</span></div>
+  </div>
 </main>
+
 <script>
-  const EXAMPLES = [
-    "Combien de temps ai-je pour retourner un article ?",
-    "Où en est ma commande VM-1002 ?",
-    "Ma commande VM-1001 est arrivée abîmée : combien serai-je remboursé, et combien ça fait en ariary ?",
-    "Ouvre une réclamation pour VM-1001 : le bol du mixeur est fissuré.",
-    "Proposez-vous une garantie de 5 ans ?",
-    "Quelle est la recette du romazava ?",
-  ];
-  const log = document.getElementById("log");
+  // Les réponses sont insérées avec textContent / createElement : jamais d'HTML venant du serveur.
+  const SUGGESTIONS = {
+    C001: [
+      "Où en est ma commande VM-1002 ?",
+      "Ma commande VM-1001 est arrivée abîmée : combien serai-je remboursé, et combien cela fait-il en ariary ?",
+      "J'ai changé d'avis pour ma commande VM-1003. Combien serai-je remboursé ?",
+      "Ouvre une réclamation pour VM-1001 : le bol du mixeur est fissuré.",
+    ],
+    C002: [
+      "Puis-je encore retourner ma commande VM-1005 ? J'ai changé d'avis.",
+      "Quel est le statut de ma réclamation RC-2001 ?",
+      "Combien de jours ai-je pour retourner un article ?",
+    ],
+    C003: [
+      "Où en est ma commande VM-1008 ?",
+      "Ma commande VM-1010 n'est jamais arrivée. Que pouvez-vous faire ?",
+      "Combien font 100 dollars en euros ?",
+    ],
+    C004: [
+      "Quel est le statut de ma réclamation RC-2002 ?",
+      "Quels sont les délais de livraison vers le Sénégal ?",
+    ],
+    C005: [
+      "Où en est ma commande VM-1013 ?",
+      "Qui paie les droits de douane pour une livraison au Japon ?",
+    ],
+  };
+  const COMMON = ["Proposez-vous une extension de garantie de 5 ans ?"];
+  const ROUTE_LABELS = {
+    RAG: "Question sur nos politiques",
+    MCP: "Question sur votre dossier",
+    HYBRIDE: "Question sur votre dossier et nos politiques",
+    HORS_SUJET: "Question hors du service après-vente",
+    CLARIFICATION: "Précision nécessaire",
+    CONFIRMATION: "Confirmation d'une action",
+    ERREUR: "Erreur technique",
+  };
+  const ICONS = {  // tracés SVG constants (jamais de contenu venant du serveur)
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    rag: '<path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2Z"/><path d="M8 7h7M8 11h5"/>',
+    store: '<path d="M21 8 12 3 3 8l9 5 9-5Z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/>',
+    services: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M8 15h2M12 15h2M8 18h8"/>',
+  };
+  const COUNTRY_PHRASES = {
+    "Madagascar": "habitant à Madagascar", "France": "habitant en France", "États-Unis": "habitant aux États-Unis",
+    "Sénégal": "habitant au Sénégal", "Japon": "habitant au Japon",
+  };
+  const CATEGORY_NAMES = { rag: "politiques", store: "votre dossier", services: "calcul" };
+
+  const logBox = document.getElementById("log");
+  const thread = document.getElementById("thread");
   const form = document.getElementById("form");
   const input = document.getElementById("question");
   const sendButton = document.getElementById("send");
-  const customerSelect = document.getElementById("customer");
+  const counter = document.getElementById("counter");
+  const selects = [document.getElementById("customer"), document.getElementById("customer-mobile")];
+  let customers = [];
   let sessionId = null;
+  let busy = false;
 
-  function addMessage(text, kind) {
-    const div = document.createElement("div");
-    div.className = "msg " + kind;
-    div.textContent = text;  // textContent : jamais d'HTML injecté depuis la réponse
-    log.appendChild(div);
-    log.scrollTop = log.scrollHeight;
-    return div;
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
   }
 
-  function addMeta(container, data) {
-    const meta = document.createElement("div");
-    meta.className = "meta";
-    const badge = document.createElement("span");
-    badge.className = "badge";
-    badge.textContent = data.route;
-    meta.appendChild(badge);
-    const parts = [];
-    if (data.categories && data.categories.length) parts.push("catégories : " + data.categories.join(", "));
-    parts.push("outils : " + (data.tools_called.length ? data.tools_called.join(", ") : "aucun"));
-    parts.push(data.duration_ms + " ms");
-    if (data.sources && data.sources.length) parts.push("sources consultées : " + data.sources.join(" ; "));
-    if (data.route_reason) parts.push("raison du routage : " + data.route_reason);
-    meta.appendChild(document.createTextNode(parts.join(" · ")));
-    container.appendChild(meta);
-  }
-
-  function addConfirmButtons(container) {
-    const box = document.createElement("div");
-    box.className = "confirm";
-    for (const answer of ["oui", "non"]) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = answer === "oui" ? "Oui, confirmer" : "Non, annuler";
-      button.onclick = () => { box.remove(); ask(answer); };
-      box.appendChild(button);
+  function icon(name) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    for (const [key, value] of Object.entries({ viewBox: "0 0 24 24", fill: "none", stroke: "currentColor",
+      "stroke-width": "1.9", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) {
+      svg.setAttribute(key, value);
     }
-    container.appendChild(box);
+    svg.innerHTML = ICONS[name] || ICONS.check;
+    return svg;
+  }
+
+  function scrollDown() { logBox.scrollTop = logBox.scrollHeight; }
+
+  // Mise en forme minimale et sûre : paragraphes, listes, **gras**, *italique*. Aucun HTML interprété.
+  function appendInline(parent, text) {
+    text.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*)/g).forEach((part) => {
+      if (part.startsWith("**") && part.endsWith("**") && part.length > 4) parent.appendChild(el("strong", "", part.slice(2, -2)));
+      else if (part.startsWith("*") && part.endsWith("*") && part.length > 2) parent.appendChild(el("em", "", part.slice(1, -1)));
+      else if (part) parent.appendChild(document.createTextNode(part));
+    });
+  }
+
+  function renderAnswer(text) {
+    const box = el("div", "answer");
+    let list = null;
+    let paragraph = null;
+    for (const rawLine of text.split("\n")) {
+      const line = rawLine.trim();
+      const bullet = line.match(/^[-*•]\s+(.*)$/);
+      const numbered = line.match(/^\d+[.)]\s+(.*)$/);
+      if (bullet || numbered) {
+        const tag = bullet ? "ul" : "ol";
+        if (!list || list.tagName.toLowerCase() !== tag) { list = el(tag); box.appendChild(list); }
+        const item = el("li");
+        appendInline(item, (bullet || numbered)[1]);
+        list.appendChild(item);
+        paragraph = null;
+      } else if (!line) {
+        list = null; paragraph = null;
+      } else {
+        list = null;
+        if (!paragraph) { paragraph = el("p"); box.appendChild(paragraph); }
+        else paragraph.appendChild(el("br"));
+        appendInline(paragraph, line);
+      }
+    }
+    return box;
+  }
+
+  function addUserMessage(text) {
+    thread.appendChild(el("div", "message user", text));
+    scrollDown();
+  }
+
+  function addBotMessage() {
+    const wrapper = el("div", "message bot");
+    wrapper.appendChild(el("div", "avatar", "VM"));
+    const bubble = el("div", "bubble");
+    wrapper.appendChild(bubble);
+    thread.appendChild(wrapper);
+    scrollDown();
+    return bubble;
+  }
+
+  function showWelcome() {
+    thread.replaceChildren();
+    const customer = customers.find((c) => c.id === selects[0].value);
+    if (customer) {
+      document.getElementById("customer-note").textContent =
+        `Client fictif ${COUNTRY_PHRASES[customer.country] || "(" + customer.country + ")"}. Choisissez-en un autre pour voir ses commandes.`;
+    }
+    const firstName = customer ? customer.name.split(" ")[0] : "";
+    const welcome = el("section", "welcome");
+    welcome.appendChild(el("h2", "", firstName ? `Bonjour ${firstName}, comment pouvons-nous vous aider ?` : "Bonjour, comment pouvons-nous vous aider ?"));
+    welcome.appendChild(el("p", "", "Posez votre question comme vous la poseriez à un conseiller, ou partez d'un de ces exemples."));
+    const list = el("div", "suggestions");
+    for (const suggestion of [...(SUGGESTIONS[selects[0].value] || []), ...COMMON]) {
+      const button = el("button", "", suggestion);
+      button.type = "button";
+      button.addEventListener("click", () => ask(suggestion));
+      list.appendChild(button);
+    }
+    welcome.appendChild(list);
+    thread.appendChild(welcome);
+  }
+
+  // ---------- fil d'activité ----------
+  function createActivity(bubble) {
+    const typing = el("div", "typing");
+    typing.setAttribute("role", "status");
+    typing.setAttribute("aria-label", "L'assistant prépare sa réponse");
+    typing.append(el("i"), el("i"), el("i"));
+    const steps = el("ul", "steps live");
+    const elapsed = el("div", "elapsed", "0 s");
+    bubble.append(typing, steps, elapsed);
+    const started = performance.now();
+    const timer = setInterval(() => { elapsed.textContent = Math.round((performance.now() - started) / 1000) + " s"; }, 1000);
+    const history = [];
+
+    function finishCurrent() {
+      const current = steps.querySelector(".step.current");
+      if (current) {
+        current.classList.replace("current", "done");
+        current.querySelector(".mark").replaceChildren(icon("check"));
+      }
+    }
+
+    return {
+      history,
+      add(label, category) {
+        if (history.length && history[history.length - 1].label === label) return;
+        finishCurrent();
+        history.push({ label, category });
+        const item = el("li", "step current");
+        item.append(el("span", "mark"), el("span", "", label), el("span", "kind", category ? CATEGORY_NAMES[category] || "" : ""));
+        steps.appendChild(item);
+        scrollDown();
+      },
+      stop() { clearInterval(timer); typing.remove(); steps.remove(); elapsed.remove(); },
+    };
+  }
+
+  function addTrace(bubble, data, activity) {
+    const sources = data.sources || [];
+    if (sources.length) {
+      const box = el("div", "sources");
+      box.setAttribute("aria-label", "Sources consultées");
+      for (const source of sources) {
+        const chip = el("span", "source");
+        chip.append(icon("rag"), document.createTextNode(source));
+        box.appendChild(chip);
+      }
+      bubble.appendChild(box);
+    }
+    const toolSteps = activity.history.filter((step) => step.category);
+    if (!toolSteps.length) return;
+    const details = el("details", "trace");
+    const seconds = (data.duration_ms / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+    const count = toolSteps.length;
+    details.appendChild(el("summary", "", `Comment j'ai trouvé cette réponse (${count} vérification${count > 1 ? "s" : ""}, ${seconds} s)`));
+    details.appendChild(el("p", "route", ROUTE_LABELS[data.route] || data.route));
+    const list = el("ul", "steps");
+    for (const step of toolSteps) {
+      const item = el("li", "step done");
+      const mark = el("span", "mark");
+      mark.appendChild(icon(step.category || "check"));
+      item.append(mark, el("span", "", step.label), el("span", "kind", step.category ? CATEGORY_NAMES[step.category] : ""));
+      list.appendChild(item);
+    }
+    details.appendChild(list);
+    bubble.appendChild(details);
+  }
+
+  function addConfirmButtons(bubble) {
+    const box = el("div", "confirm");
+    const yes = el("button", "btn primary", "Confirmer");
+    const no = el("button", "btn", "Annuler");
+    yes.type = no.type = "button";
+    yes.addEventListener("click", () => { box.remove(); ask("oui"); });
+    no.addEventListener("click", () => { box.remove(); ask("non"); });
+    box.append(yes, no);
+    bubble.appendChild(box);
+  }
+
+  function showError(bubble, text) {
+    bubble.classList.add("error");
+    bubble.replaceChildren(el("div", "answer", text));
+  }
+
+  // ---------- échange avec le serveur (Server-Sent Events) ----------
+  function handleEvent(event, activity) {
+    if (event.type === "etape") activity.add(event.label);
+    else if (event.type === "outil") activity.add(event.label, event.category);
+    else if (event.type === "route") activity.add(ROUTE_LABELS[event.route] || event.route);
+    else if (event.type === "reponse") return event;
+    return null;
   }
 
   async function ask(question) {
-    addMessage(question, "user");
+    if (busy) return;
+    busy = true;
     sendButton.disabled = true;
-    const waiting = addMessage("…", "bot");
+    thread.querySelector(".welcome")?.remove();
+    addUserMessage(question);
+    const bubble = addBotMessage();
+    const activity = createActivity(bubble);
+    let final = null;
     try {
-      const response = await fetch("/api/chat", {
+      const response = await fetch("/api/chat/stream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ customer_id: customerSelect.value, question, session_id: sessionId }),
+        body: JSON.stringify({ customer_id: selects[0].value, question, session_id: sessionId }),
       });
-      const data = await response.json();
-      waiting.remove();
       if (!response.ok) {
-        const detail = typeof data.detail === "string" ? data.detail : "Requête invalide.";
-        addMessage(detail, "bot error");
+        const data = await response.json().catch(() => ({}));
+        activity.stop();
+        showError(bubble, typeof data.detail === "string" ? data.detail : "La question n'a pas pu être envoyée. Vérifiez sa longueur et réessayez.");
         return;
       }
-      sessionId = data.session_id;
-      const bubble = addMessage(data.answer, "bot");
-      addMeta(bubble, data);
-      if (data.pending_action) addConfirmButtons(bubble);
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let boundary;
+        while ((boundary = buffer.indexOf("\n\n")) >= 0) {
+          const chunk = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          for (const line of chunk.split("\n")) {
+            if (line.startsWith("data: ")) final = handleEvent(JSON.parse(line.slice(6)), activity) || final;
+          }
+        }
+      }
+      activity.stop();
+      if (!final) { showError(bubble, "La réponse a été interrompue. Reposez votre question."); return; }
+      sessionId = final.session_id;
+      bubble.appendChild(renderAnswer(final.answer));
+      addTrace(bubble, final, activity);
+      if (final.pending_action) addConfirmButtons(bubble);
     } catch (error) {
-      waiting.remove();
-      addMessage("Le serveur ne répond pas. Réessayez dans un instant.", "bot error");
+      activity.stop();
+      showError(bubble, "Le serveur ne répond pas. Vérifiez votre connexion puis réessayez.");
     } finally {
+      busy = false;
       sendButton.disabled = false;
+      scrollDown();
       input.focus();
     }
   }
 
+  // ---------- saisie ----------
+  function resizeInput() {
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 160) + "px";
+    counter.textContent = `${input.value.length} / 1000`;
+  }
+  input.addEventListener("input", resizeInput);
+  if (window.matchMedia("(max-width: 860px)").matches) input.placeholder = "Votre question…";
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); form.requestSubmit(); }
+  });
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const question = input.value.trim();
-    if (!question) return;
+    if (!question || busy) return;
     input.value = "";
+    resizeInput();
     ask(question);
   });
 
-  customerSelect.addEventListener("change", () => {
+  function changeCustomer(value) {
+    for (const select of selects) select.value = value;
     sessionId = null;  // changer de client = nouvelle session
-    log.innerHTML = "";
-    addMessage("Vous êtes maintenant connecté en tant que " + customerSelect.selectedOptions[0].textContent + ".", "bot");
-  });
-
-  for (const example of EXAMPLES) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = example;
-    button.onclick = () => ask(example);
-    document.getElementById("examples").appendChild(button);
+    showWelcome();
   }
+  for (const select of selects) select.addEventListener("change", () => changeCustomer(select.value));
 
-  fetch("/api/customers").then((r) => r.json()).then((customers) => {
-    for (const customer of customers) {
-      const option = document.createElement("option");
-      option.value = customer.id;
-      option.textContent = `${customer.id} — ${customer.name} (${customer.country})`;
-      customerSelect.appendChild(option);
+  fetch("/api/customers").then((r) => r.json()).then((list) => {
+    customers = list;
+    for (const select of selects) {
+      for (const customer of customers) {
+        const option = el("option", "", customer.name);
+        option.value = customer.id;
+        select.appendChild(option);
+      }
     }
-    addMessage("Bonjour ! Je suis l'assistant SAV de Varotra Mahomby. Comment puis-je vous aider ?", "bot");
-  });
+    showWelcome();
+  }).catch(() => showError(addBotMessage(), "Impossible de charger les clients de démonstration. Rechargez la page."));
 </script>
 </body>
 </html>

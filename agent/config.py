@@ -33,6 +33,9 @@ LLM_TIMEOUT_SECONDS: float = float(os.getenv("LLM_TIMEOUT_SECONDS", "60"))
 CORPUS_DIR: Path = ROOT_DIR / os.getenv("CORPUS_DIR", "data/corpus")
 DB_PATH: Path = ROOT_DIR / os.getenv("DB_PATH", "data/db/varotra.db")
 CHROMA_DIR: Path = ROOT_DIR / os.getenv("CHROMA_DIR", "data/chroma")
+UPLOADS_DIR: Path = ROOT_DIR / os.getenv("UPLOADS_DIR", "data/uploads")  # documents ajoutés via /admin
+# doc_id des documents du corpus retirés via /admin : ignorés par les ingestions suivantes (make ingest, deploy.sh)
+EXCLUSIONS_PATH: Path = CHROMA_DIR / "exclusions.json"
 LOGS_DIR: Path = ROOT_DIR / os.getenv("LOGS_DIR", "logs")
 
 # --- RAG ---

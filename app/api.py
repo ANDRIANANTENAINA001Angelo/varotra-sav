@@ -8,14 +8,18 @@ Protections de la démo publique (branchée sur une vraie clé OpenAI) :
 - limite de requêtes par IP et par minute + plafond journalier global sur /api/chat ;
 - longueur maximale des questions, taille et format des fichiers uploadés contrôlés ;
 - interrupteur PUBLIC_DEMO_ENABLED pour couper le chat sans arrêter le serveur.
+
+/api/chat/stream renvoie la même réponse que /api/chat, précédée des étapes en cours
+(routage, outils appelés) au format Server-Sent Events : la page affiche ce que fait l'agent.
 """
 
 import asyncio
+import json
 import re
 import secrets
 import time
 from collections import OrderedDict, defaultdict, deque
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from datetime import date
 from pathlib import Path
@@ -23,7 +27,7 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel, Field
 
@@ -36,13 +40,20 @@ from agent.tracing import log_event
 from mcp_servers.store import db
 
 STATIC_DIR: Path = Path(__file__).parent / "static"
-UPLOADS_DIR: Path = config.ROOT_DIR / "data" / "uploads"
+UPLOADS_DIR: Path = config.UPLOADS_DIR
+DOC_ID_PATTERN: re.Pattern[str] = re.compile(r"[0-9a-f]{16}")
+MEDIA_TYPES: dict[str, str] = {
+    ".pdf": "application/pdf",
+    ".md": "text/plain; charset=utf-8",  # affiché tel quel dans le navigateur, jamais interprété
+    ".txt": "text/plain; charset=utf-8",
+}
 MAX_SESSIONS: int = 500
 
 assistant = Assistant()
 sessions: OrderedDict[str, Session] = OrderedDict()
 recent_requests: dict[str, deque[float]] = defaultdict(deque)
 daily_counter: dict[str, Any] = {"day": date.today(), "count": 0}
+background_tasks: set[asyncio.Task[None]] = set()  # garde une référence aux réponses en cours de calcul
 
 
 @asynccontextmanager
@@ -142,9 +153,8 @@ async def customers() -> list[dict[str, str]]:
     return [dict(row) for row in rows]
 
 
-@app.post("/api/chat")
-async def chat(payload: ChatRequest, request: Request) -> dict[str, Any]:
-    """Pose une question à l'assistant pour le client choisi."""
+def prepare_chat(payload: ChatRequest, request: Request) -> tuple[Session, str]:
+    """Contrôles communs aux deux endpoints de chat ; renvoie la session et la question nettoyée."""
     if not config.PUBLIC_DEMO_ENABLED:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, DEMO_DISABLED_MESSAGE)
     question = payload.question.strip()
@@ -160,8 +170,48 @@ async def chat(payload: ChatRequest, request: Request) -> dict[str, Any]:
         while len(sessions) > MAX_SESSIONS:  # borne la mémoire : on oublie les plus anciennes
             sessions.popitem(last=False)
     sessions.move_to_end(session.session_id)
+    return session, question
+
+
+@app.post("/api/chat")
+async def chat(payload: ChatRequest, request: Request) -> dict[str, Any]:
+    """Pose une question à l'assistant pour le client choisi (réponse complète en une fois)."""
+    session, question = prepare_chat(payload, request)
     result = await assistant.ask(session, question)
     return {"session_id": session.session_id, **result}
+
+
+def sse(event: dict[str, Any]) -> str:
+    """Formate un événement Server-Sent Events."""
+    return f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+
+
+@app.post("/api/chat/stream")
+async def chat_stream(payload: ChatRequest, request: Request) -> StreamingResponse:
+    """Comme /api/chat, mais envoie au fil de l'eau les étapes de l'agent puis la réponse finale."""
+    session, question = prepare_chat(payload, request)  # erreurs (429, 422, 503) renvoyées avant le flux
+    queue: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
+
+    async def run() -> None:
+        """Calcule la réponse ; la termine même si le visiteur ferme la page (historique cohérent)."""
+        progress: Callable[[dict[str, Any]], Awaitable[None]] = queue.put
+        try:
+            result = await assistant.ask(session, question, progress=progress)
+            await queue.put({"type": "reponse", "session_id": session.session_id, **result})
+        finally:
+            await queue.put(None)
+
+    task = asyncio.create_task(run())
+    background_tasks.add(task)
+    task.add_done_callback(background_tasks.discard)
+
+    async def events() -> AsyncIterator[str]:
+        while (event := await queue.get()) is not None:
+            yield sse(event)
+
+    # X-Accel-Buffering : nginx transmet chaque événement immédiatement au lieu de les mettre en tampon
+    return StreamingResponse(events(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 # ---------------------------------------------------------------------------- API admin
@@ -197,16 +247,43 @@ async def upload_document(file: UploadFile) -> dict[str, Any]:
     return report
 
 
+def check_doc_id(doc_id: str) -> None:
+    """Refuse tout identifiant qui n'a pas la forme d'un hash (pas de chemin dans l'URL)."""
+    if not DOC_ID_PATTERN.fullmatch(doc_id):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Identifiant de document invalide.")
+
+
+@app.get("/api/admin/documents/{doc_id}", dependencies=[Depends(require_admin)])
+async def get_document(doc_id: str) -> dict[str, Any]:
+    """Passages indexés d'un document (ce que l'assistant peut retrouver)."""
+    check_doc_id(doc_id)
+    document = await run_in_threadpool(index.get_document, doc_id)
+    if document is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Document introuvable.")
+    return document
+
+
+@app.get("/api/admin/documents/{doc_id}/file", dependencies=[Depends(require_admin)])
+async def get_document_file(doc_id: str) -> FileResponse:
+    """Fichier original, affiché dans le navigateur (PDF) ou en texte brut (md, txt)."""
+    check_doc_id(doc_id)
+    path = await run_in_threadpool(index.find_document_file, doc_id)
+    if path is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Fichier original introuvable.")
+    return FileResponse(path, media_type=MEDIA_TYPES[path.suffix.lower()], filename=path.name,
+                        content_disposition_type="inline")
+
+
 @app.delete("/api/admin/documents/{doc_id}", dependencies=[Depends(require_admin)])
 async def delete_document(doc_id: str) -> dict[str, Any]:
-    """Supprime un document de l'index (et le fichier s'il avait été ajouté via cette page)."""
-    if not re.fullmatch(r"[0-9a-f]{16}", doc_id):
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Identifiant de document invalide.")
+    """Retire un document de l'index. Fichier ajouté via /admin : supprimé du disque.
+    Fichier du corpus (versionné) : conservé, mais exclu des ingestions suivantes."""
+    check_doc_id(doc_id)
+    path = await run_in_threadpool(index.find_document_file, doc_id)
     removed = await run_in_threadpool(index.remove_document, doc_id)
     if not removed:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Document introuvable.")
-    if UPLOADS_DIR.exists():
-        for path in UPLOADS_DIR.iterdir():
-            if index.file_hash(path) == doc_id:
-                path.unlink()
-    return {"doc_id": doc_id, "chunks_supprimes": removed}
+    file_deleted = bool(path and path.parent == UPLOADS_DIR)
+    if file_deleted and path:
+        path.unlink(missing_ok=True)
+    return {"doc_id": doc_id, "chunks_supprimes": removed, "fichier_supprime": file_deleted}

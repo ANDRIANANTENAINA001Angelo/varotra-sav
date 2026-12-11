@@ -2,109 +2,433 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Varotra Mahomby — Base de connaissances</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0F2E33">
+  <meta name="robots" content="noindex">
+  <title>Base de connaissances — Varotra Mahomby</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&display=swap" rel="stylesheet">
   <style>
-    :root { --brand: #0b6e4f; --muted: #667085; --border: #d9dfdc; }
-    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: #f5f7f6; color: #1d2939; }
-    header { background: var(--brand); color: #fff; padding: 14px 20px; }
-    header h1 { font-size: 1.1rem; margin: 0; }
-    main { max-width: 900px; margin: 0 auto; padding: 20px; }
-    section { background: #fff; border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; margin-bottom: 18px; }
-    h2 { font-size: 1rem; margin-top: 0; }
-    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
-    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
-    code { font-size: .85rem; }
-    button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid var(--brand); background: var(--brand); color: #fff; cursor: pointer; }
-    button.danger { background: #fff; color: #b42318; border-color: #b42318; }
-    #report { white-space: pre-wrap; font-size: .9rem; margin-top: 12px; }
-    .warn { color: #b42318; }
-    .hint { color: var(--muted); font-size: .85rem; }
+    :root {
+      --ink: #0F2E33; --mist: #EEF3F1; --paper: #FFFFFF; --ravinala: #1D6B5C; --ravinala-dark: #154F44;
+      --vanilla: #F2C14E; --rust: #B5432B; --muted: #56696C; --line: #D3DEDB;
+      --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+      --body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--body); line-height: 1.55; color: var(--ink); background: var(--mist); }
+    button, input, a { font: inherit; }
+    :focus-visible { outline: 3px solid var(--vanilla); outline-offset: 2px; }
+    .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+    header.top { background: var(--ink); color: #fff; }
+    header.top .inner { max-width: 1160px; margin: 0 auto; padding: 18px 24px; display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+    .brand { margin: 0; font-family: var(--display); font-weight: 700; font-size: 1.3rem; line-height: 1.1; }
+    .brand span { font-weight: 500; color: #A9C4BE; }
+    header.top a { color: #E4EEEB; text-decoration: none; border: 1px solid #2B4D52; border-radius: 10px; padding: 7px 14px; }
+    header.top a:hover { background: #163B41; }
+
+    main { max-width: 1160px; margin: 0 auto; padding: 28px 24px 48px; }
+    .intro h2 { font-family: var(--display); font-weight: 700; font-size: clamp(1.5rem, 2.6vw, 2rem); line-height: 1.15; margin: 0 0 6px; letter-spacing: -0.01em; }
+    .intro p { margin: 0 0 24px; color: var(--muted); max-width: 70ch; }
+    .layout { display: grid; grid-template-columns: 320px 1fr; gap: 24px; align-items: start; }
+
+    .panel { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
+    .panel h3 { font-family: var(--display); font-weight: 500; font-size: 1.125rem; margin: 0 0 12px; }
+
+    /* dépôt de fichier */
+    .drop {
+      display: grid; place-items: center; text-align: center; gap: 6px; padding: 26px 16px; border: 2px dashed #B9CCC7;
+      border-radius: 12px; cursor: pointer; color: var(--muted); transition: border-color .15s, background-color .15s;
+    }
+    .drop:hover, .drop.over { border-color: var(--ravinala); background: #F3F8F6; }
+    .drop svg { width: 30px; height: 30px; stroke: var(--ravinala); }
+    .drop strong { color: var(--ink); }
+    .drop input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+    .rules { font-size: .875rem; color: var(--muted); margin: 12px 0 0; }
+    .report { margin-top: 14px; font-size: .9375rem; }
+    .report:empty { display: none; }
+    .report .ok { color: var(--ravinala-dark); }
+    .report .bad { color: var(--rust); }
+    .report ul { margin: 8px 0 0; padding-left: 18px; color: var(--rust); font-size: .875rem; }
+
+    /* liste des documents */
+    .list-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+    .list-head p { margin: 0; color: var(--muted); font-size: .9375rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; font-weight: 700; font-size: .875rem; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); }
+    td { padding: 12px 10px; border-bottom: 1px solid #E6EDEB; vertical-align: middle; }
+    tr:last-child td { border-bottom: 0; }
+    .doc-name { font-weight: 700; overflow-wrap: anywhere; }
+    .doc-meta { font-size: .8125rem; color: var(--muted); }
+    .tag { display: inline-block; font-size: .75rem; border-radius: 6px; padding: 1px 7px; margin-right: 6px; background: #EEF5F2; color: var(--ravinala-dark); }
+    .tag.added { background: #FBF1D6; color: #7A5A0E; }
+    td.num { font-variant-numeric: tabular-nums; }
+    .actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px; border-radius: 10px; padding: 7px 12px; cursor: pointer;
+      border: 1px solid var(--line); background: var(--paper); color: var(--ink); text-decoration: none; font-size: .9375rem;
+    }
+    .btn:hover { border-color: var(--ravinala); }
+    .btn svg { width: 16px; height: 16px; flex: none; }
+    .btn.primary { background: var(--ravinala); border-color: var(--ravinala); color: #fff; font-weight: 700; }
+    .btn.primary:hover { background: var(--ravinala-dark); }
+    .btn.danger { color: var(--rust); }
+    .btn.danger:hover { border-color: var(--rust); }
+    .btn.danger.solid { background: var(--rust); border-color: var(--rust); color: #fff; font-weight: 700; }
+    .empty { color: var(--muted); padding: 20px 0; }
+
+    /* lecteur de document */
+    dialog { border: 0; padding: 0; color: var(--ink); }
+    dialog::backdrop { background: rgba(15, 46, 51, .45); }
+    dialog.sheet {
+      margin: 0 0 0 auto; height: 100dvh; max-height: 100dvh; width: min(680px, 100vw); max-width: 100vw;
+      background: var(--paper); display: none; flex-direction: column;
+    }
+    dialog.sheet[open] { display: flex; animation: slide .2s ease-out; }
+    @keyframes slide { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+    .sheet-head { padding: 20px 24px 14px; border-bottom: 1px solid var(--line); display: grid; gap: 12px; }
+    .sheet-title { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
+    .sheet-title h3 { font-family: var(--display); font-weight: 700; font-size: 1.3rem; margin: 0; overflow-wrap: anywhere; line-height: 1.2; }
+    .close { border: 0; background: transparent; cursor: pointer; padding: 6px; border-radius: 8px; color: var(--muted); }
+    .close:hover { background: var(--mist); color: var(--ink); }
+    .close svg { width: 22px; height: 22px; display: block; }
+    .sheet-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .sheet-tools input { flex: 1 1 200px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
+    .sheet-body { overflow-y: auto; padding: 8px 24px 32px; flex: 1; }
+    .section-title { font-family: var(--display); font-weight: 500; font-size: 1.0625rem; margin: 22px 0 8px; display: flex; gap: 10px; align-items: baseline; }
+    .section-title small { font-family: var(--body); font-size: .8125rem; color: var(--muted); font-weight: 400; }
+    .passage { margin: 0 0 12px; padding-left: 14px; border-left: 3px solid #DCE7E4; white-space: pre-wrap; max-width: 72ch; }
+    .passage mark { background: #FBE9B6; color: inherit; border-radius: 3px; }
+    .passage-index { display: block; font-size: .75rem; color: var(--muted); margin-bottom: 2px; }
+
+    /* confirmation */
+    dialog.confirm { width: min(460px, calc(100vw - 32px)); border-radius: 16px; padding: 24px; background: var(--paper); }
+    dialog.confirm h3 { font-family: var(--display); font-weight: 700; font-size: 1.2rem; margin: 0 0 8px; overflow-wrap: anywhere; }
+    dialog.confirm p { margin: 0 0 20px; color: var(--muted); }
+    dialog.confirm .actions { justify-content: flex-end; }
+
+    .toast {
+      position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff;
+      padding: 10px 18px; border-radius: 12px; max-width: calc(100vw - 32px); box-shadow: 0 10px 30px -12px rgba(0,0,0,.4);
+    }
+    .toast:empty { display: none; }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      main { padding: 20px 14px 40px; }
+      header.top .inner { padding: 14px; }
+      thead { display: none; }
+      table, tbody, tr, td { display: block; width: 100%; }
+      tr { padding: 12px 0; border-bottom: 1px solid #E6EDEB; }
+      tr:last-child { border-bottom: 0; }
+      td { border: 0; padding: 2px 0; }
+      td.num::before { content: "Passages indexés : "; color: var(--muted); }
+      .actions { justify-content: flex-start; margin-top: 8px; }
+      dialog.sheet { width: 100vw; }
+      .sheet-tools input { flex-basis: 100%; }
+      .sheet-head, .sheet-body { padding-left: 16px; padding-right: 16px; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
   </style>
 </head>
 <body>
-<header><h1>Varotra Mahomby — Administration de la base de connaissances</h1></header>
+<header class="top">
+  <div class="inner">
+    <h1 class="brand">Varotra Mahomby <span>Base de connaissances</span></h1>
+    <a href="/chat" target="_blank" rel="noopener">Ouvrir le chat client</a>
+  </div>
+</header>
+
 <main>
-  <section>
-    <h2>Ajouter un document</h2>
-    <form id="upload">
-      <input type="file" id="file" accept=".pdf,.md,.txt" required>
-      <button type="submit">Ajouter et indexer</button>
-    </form>
-    <p class="hint">Formats : PDF, Markdown, texte — 5 Mo maximum. Le document est indexé immédiatement.
-      Les passages suspects (tentative d'injection de prompt) ne sont pas indexés.</p>
-    <div id="report"></div>
+  <section class="intro">
+    <h2>Ce que l'assistant sait de nos politiques</h2>
+    <p>L'assistant ne répond qu'à partir des documents listés ici. Ajoutez une nouvelle politique, relisez ce qu'il en a retenu, ou retirez un document obsolète : la modification s'applique dès la question suivante.</p>
   </section>
-  <section>
-    <h2>Documents indexés</h2>
-    <table>
-      <thead><tr><th>Fichier</th><th>Format</th><th>Chunks</th><th>doc_id</th><th></th></tr></thead>
-      <tbody id="documents"></tbody>
-    </table>
-  </section>
-  <p class="hint"><a href="/chat">← Retour au chat</a></p>
+
+  <div class="layout">
+    <section class="panel" aria-labelledby="upload-title">
+      <h3 id="upload-title">Ajouter un document</h3>
+      <form id="upload">
+        <label class="drop" id="drop">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+          <strong id="drop-text">Choisir un fichier</strong>
+          <span>ou le déposer ici</span>
+          <input type="file" id="file" accept=".pdf,.md,.txt">
+        </label>
+      </form>
+      <p class="rules">PDF, Markdown ou texte, 5 Mo au maximum. Le document est découpé en passages et indexé tout de suite. Les passages qui ressemblent à une tentative de manipulation de l'assistant sont écartés.</p>
+      <div class="report" id="report" aria-live="polite"></div>
+    </section>
+
+    <section class="panel" aria-labelledby="list-title">
+      <div class="list-head">
+        <h3 id="list-title">Documents indexés</h3>
+        <p id="summary"></p>
+      </div>
+      <table>
+        <thead><tr><th>Document</th><th>Passages</th><th><span class="visually-hidden">Actions</span></th></tr></thead>
+        <tbody id="documents"></tbody>
+      </table>
+    </section>
+  </div>
 </main>
+
+<dialog class="sheet" id="viewer" aria-labelledby="viewer-title">
+  <div class="sheet-head">
+    <div class="sheet-title">
+      <div>
+        <h3 id="viewer-title"></h3>
+        <div class="doc-meta" id="viewer-meta"></div>
+      </div>
+      <button class="close" type="button" id="viewer-close" aria-label="Fermer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="sheet-tools">
+      <label for="filter" class="visually-hidden">Chercher dans ce document</label>
+      <input type="search" id="filter" placeholder="Chercher dans ce document">
+      <a class="btn" id="viewer-file" target="_blank" rel="noopener">Fichier original</a>
+      <button class="btn danger" type="button" id="viewer-delete">Retirer</button>
+    </div>
+  </div>
+  <div class="sheet-body" id="viewer-body"></div>
+</dialog>
+
+<dialog class="confirm" id="confirm" aria-labelledby="confirm-title">
+  <h3 id="confirm-title"></h3>
+  <p id="confirm-text"></p>
+  <div class="actions">
+    <button class="btn" type="button" id="confirm-cancel">Annuler</button>
+    <button class="btn danger solid" type="button" id="confirm-ok">Retirer le document</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
 <script>
+  // Contenus insérés uniquement via textContent / createElement : jamais d'HTML venant du serveur.
+  const STATUS_LABELS = {
+    indexe: "indexé", reindexe: "réindexé (nouvelle version)", deja_indexe: "déjà présent, contenu identique",
+    rejete: "refusé : aucun passage indexable", refuse: "format non pris en charge",
+  };
+  const ORIGIN_LABELS = { corpus: "Corpus de base", ajout: "Ajouté ici", inconnu: "Fichier introuvable" };
+  const documentsBody = document.getElementById("documents");
   const report = document.getElementById("report");
+  const toast = document.getElementById("toast");
+  const viewer = document.getElementById("viewer");
+  const confirmDialog = document.getElementById("confirm");
+  let currentDoc = null;
+  let toastTimer = null;
 
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function showToast(message) {
+    toast.textContent = message;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.textContent = ""; }, 4000);
+  }
+
+  function formatSize(bytes) {
+    if (bytes == null) return "";
+    return bytes < 1024 ? `${bytes} o` : bytes < 1048576 ? `${Math.round(bytes / 1024)} Ko` : `${(bytes / 1048576).toFixed(1)} Mo`;
+  }
+
+  async function api(path, options) {
+    const response = await fetch(path, options);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : `Erreur ${response.status}`);
+    return data;
+  }
+
+  function fileUrl(doc) { return `/api/admin/documents/${doc.doc_id}/file`; }
+
+  // ---------- liste ----------
   async function loadDocuments() {
-    const response = await fetch("/api/admin/documents");
-    const documents = await response.json();
-    const body = document.getElementById("documents");
-    body.innerHTML = "";
-    for (const doc of documents) {
-      const row = document.createElement("tr");
-      for (const value of [doc.filename, doc.format, doc.chunks]) {
-        const cell = document.createElement("td");
-        cell.textContent = value;
-        row.appendChild(cell);
-      }
-      const idCell = document.createElement("td");
-      const code = document.createElement("code");
-      code.textContent = doc.doc_id;
-      idCell.appendChild(code);
-      row.appendChild(idCell);
-      const actionCell = document.createElement("td");
-      const button = document.createElement("button");
-      button.className = "danger";
-      button.textContent = "Supprimer";
-      button.onclick = () => removeDocument(doc);
-      actionCell.appendChild(button);
-      row.appendChild(actionCell);
-      body.appendChild(row);
-    }
-  }
-
-  async function removeDocument(doc) {
-    if (!confirm(`Supprimer « ${doc.filename} » de la base de connaissances ?`)) return;
-    const response = await fetch(`/api/admin/documents/${doc.doc_id}`, { method: "DELETE" });
-    const data = await response.json();
-    report.textContent = response.ok ? `${doc.filename} supprimé (${data.chunks_supprimes} chunks).` : data.detail;
-    loadDocuments();
-  }
-
-  document.getElementById("upload").addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const file = document.getElementById("file").files[0];
-    if (!file) return;
-    const form = new FormData();
-    form.append("file", file);
-    report.textContent = "Indexation en cours…";
-    const response = await fetch("/api/admin/documents", { method: "POST", body: form });
-    const data = await response.json();
-    if (!response.ok) {
-      report.textContent = "Erreur : " + (typeof data.detail === "string" ? data.detail : "requête invalide");
+    let documents;
+    try { documents = await api("/api/admin/documents"); }
+    catch (error) { documentsBody.replaceChildren(rowMessage(error.message)); return; }
+    const passages = documents.reduce((total, doc) => total + doc.chunks, 0);
+    document.getElementById("summary").textContent =
+      `${documents.length} document${documents.length > 1 ? "s" : ""}, ${passages} passages`;
+    if (!documents.length) {
+      documentsBody.replaceChildren(rowMessage("Aucun document : l'assistant ne peut répondre à aucune question sur les politiques. Ajoutez-en un."));
       return;
     }
-    const labels = { indexe: "indexé", reindexe: "réindexé (nouvelle version)", deja_indexe: "déjà indexé (contenu identique)", rejete: "rejeté (aucun passage indexable)" };
-    report.textContent = `${data.filename} : ${labels[data.status] || data.status} — ${data.chunks} chunks.`;
-    for (const suspect of data.suspects || []) {
-      const line = document.createElement("div");
-      line.className = "warn";
-      line.textContent = `⚠ Passage ${suspect.chunk_index} non indexé (injection suspectée : ${suspect.motifs.join(", ")})`;
-      report.appendChild(line);
+    documentsBody.replaceChildren(...documents.map(documentRow));
+  }
+
+  function rowMessage(text) {
+    const row = el("tr");
+    const cell = el("td", "empty", text);
+    cell.colSpan = 3;
+    row.appendChild(cell);
+    return row;
+  }
+
+  function documentRow(doc) {
+    const row = el("tr");
+    const nameCell = el("td");
+    nameCell.appendChild(el("div", "doc-name", doc.filename));
+    const meta = el("div", "doc-meta");
+    meta.appendChild(el("span", doc.origin === "ajout" ? "tag added" : "tag", ORIGIN_LABELS[doc.origin] || doc.origin));
+    meta.appendChild(document.createTextNode([doc.format.toUpperCase(), formatSize(doc.size_bytes)].filter(Boolean).join(", ")));
+    nameCell.appendChild(meta);
+
+    const countCell = el("td", "num", String(doc.chunks));
+    const actionCell = el("td");
+    const actions = el("div", "actions");
+    const read = el("button", "btn", "Lire");
+    read.type = "button";
+    read.addEventListener("click", () => openViewer(doc));
+    actions.appendChild(read);
+    if (doc.file_available) {
+      const original = el("a", "btn", "Original");
+      original.href = fileUrl(doc);
+      original.target = "_blank";
+      original.rel = "noopener";
+      original.setAttribute("aria-label", `Ouvrir le fichier original ${doc.filename}`);
+      actions.appendChild(original);
+    }
+    const remove = el("button", "btn danger", "Retirer");
+    remove.type = "button";
+    remove.addEventListener("click", () => askRemoval(doc));
+    actions.appendChild(remove);
+    actionCell.appendChild(actions);
+    row.append(nameCell, countCell, actionCell);
+    return row;
+  }
+
+  // ---------- lecteur ----------
+  async function openViewer(doc) {
+    currentDoc = doc;
+    document.getElementById("viewer-title").textContent = doc.filename;
+    document.getElementById("viewer-meta").textContent = "Chargement…";
+    const fileLink = document.getElementById("viewer-file");
+    fileLink.hidden = !doc.file_available;
+    fileLink.href = fileUrl(doc);
+    const filter = document.getElementById("filter");
+    filter.value = "";
+    const body = document.getElementById("viewer-body");
+    body.replaceChildren();
+    viewer.showModal();
+    try {
+      const detail = await api(`/api/admin/documents/${doc.doc_id}`);
+      document.getElementById("viewer-meta").textContent =
+        `${ORIGIN_LABELS[detail.origin] || detail.origin}, ${detail.passages.length} passages indexés : voici exactement ce que l'assistant peut retrouver.`;
+      renderPassages(detail.passages, "");
+      filter.oninput = () => renderPassages(detail.passages, filter.value.trim());
+    } catch (error) {
+      document.getElementById("viewer-meta").textContent = error.message;
+    }
+  }
+
+  function highlight(parent, text, query) {
+    if (!query) { parent.appendChild(document.createTextNode(text)); return; }
+    const lower = text.toLowerCase();
+    const needle = query.toLowerCase();
+    let position = 0;
+    let found;
+    while ((found = lower.indexOf(needle, position)) >= 0) {
+      parent.appendChild(document.createTextNode(text.slice(position, found)));
+      parent.appendChild(el("mark", "", text.slice(found, found + needle.length)));
+      position = found + needle.length;
+    }
+    parent.appendChild(document.createTextNode(text.slice(position)));
+  }
+
+  function renderPassages(passages, query) {
+    const body = document.getElementById("viewer-body");
+    body.replaceChildren();
+    const visible = query ? passages.filter((p) => p.text.toLowerCase().includes(query.toLowerCase())) : passages;
+    if (!visible.length) { body.appendChild(el("p", "empty", `Aucun passage ne contient « ${query} ».`)); return; }
+    let lastSection = null;
+    for (const passage of visible) {
+      const sectionKey = `${passage.section}|${passage.page}`;
+      if (sectionKey !== lastSection) {
+        const title = el("h4", "section-title", passage.section || "Sans titre");
+        if (passage.page) title.appendChild(el("small", "", `page ${passage.page}`));
+        body.appendChild(title);
+        lastSection = sectionKey;
+      }
+      const block = el("p", "passage");
+      block.appendChild(el("span", "passage-index", `Passage ${passage.chunk_index + 1}`));
+      highlight(block, passage.text, query);
+      body.appendChild(block);
+    }
+  }
+
+  document.getElementById("viewer-close").addEventListener("click", () => viewer.close());
+  viewer.addEventListener("click", (event) => { if (event.target === viewer) viewer.close(); });
+  document.getElementById("viewer-delete").addEventListener("click", () => { if (currentDoc) askRemoval(currentDoc); });
+
+  // ---------- suppression ----------
+  function askRemoval(doc) {
+    currentDoc = doc;
+    document.getElementById("confirm-title").textContent = `Retirer « ${doc.filename} » ?`;
+    document.getElementById("confirm-text").textContent = doc.origin === "ajout"
+      ? "L'assistant ne pourra plus s'appuyer sur ce document, et le fichier sera supprimé du serveur."
+      : "L'assistant ne pourra plus s'appuyer sur ce document. Le fichier du corpus de base reste sur le serveur : pour le réintégrer, déposez-le de nouveau ici.";
+    confirmDialog.showModal();
+    document.getElementById("confirm-cancel").focus();
+  }
+
+  document.getElementById("confirm-cancel").addEventListener("click", () => confirmDialog.close());
+  document.getElementById("confirm-ok").addEventListener("click", async () => {
+    const doc = currentDoc;
+    confirmDialog.close();
+    try {
+      const result = await api(`/api/admin/documents/${doc.doc_id}`, { method: "DELETE" });
+      if (viewer.open) viewer.close();
+      showToast(`« ${doc.filename} » retiré (${result.chunks_supprimes} passages)${result.fichier_supprime ? ", fichier supprimé" : ""}.`);
+    } catch (error) {
+      showToast(`Le document n'a pas été retiré : ${error.message}`);
     }
     loadDocuments();
+  });
+
+  // ---------- ajout ----------
+  const fileInput = document.getElementById("file");
+  const drop = document.getElementById("drop");
+
+  async function upload(file) {
+    report.replaceChildren(el("div", "", `Indexation de « ${file.name} »…`));
+    document.getElementById("drop-text").textContent = file.name;
+    const form = new FormData();
+    form.append("file", file);
+    try {
+      const data = await api("/api/admin/documents", { method: "POST", body: form });
+      const good = ["indexe", "reindexe"].includes(data.status);
+      const line = el("div", good ? "ok" : "bad",
+        `« ${data.filename} » ${STATUS_LABELS[data.status] || data.status}${good ? `, ${data.chunks} passages` : ""}.`);
+      report.replaceChildren(line);
+      if (data.suspects && data.suspects.length) {
+        report.appendChild(el("div", "bad", `${data.suspects.length} passage(s) écarté(s), car ils contiennent des instructions adressées à l'assistant :`));
+        const list = el("ul");
+        for (const suspect of data.suspects) list.appendChild(el("li", "", `${suspect.motifs.join(", ")} : « ${suspect.extrait.slice(0, 120)}… »`));
+        report.appendChild(list);
+      }
+    } catch (error) {
+      report.replaceChildren(el("div", "bad", `Le document n'a pas été ajouté : ${error.message}`));
+    }
+    document.getElementById("drop-text").textContent = "Choisir un fichier";
+    fileInput.value = "";
+    loadDocuments();
+  }
+
+  fileInput.addEventListener("change", () => { if (fileInput.files[0]) upload(fileInput.files[0]); });
+  for (const type of ["dragenter", "dragover"]) drop.addEventListener(type, (event) => { event.preventDefault(); drop.classList.add("over"); });
+  for (const type of ["dragleave", "drop"]) drop.addEventListener(type, () => drop.classList.remove("over"));
+  drop.addEventListener("drop", (event) => {
+    event.preventDefault();
+    const file = event.dataTransfer.files[0];
+    if (file) upload(file);
   });
 
   loadDocuments();

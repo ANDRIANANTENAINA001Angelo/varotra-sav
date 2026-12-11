@@ -3,13 +3,15 @@
 Fonctions principales :
 - ingest_file : ajoute un document (dédoublonnage par hash, réindexation s'il a changé) ;
 - ingest_corpus : ingère tout le dossier data/corpus ;
-- remove_document : supprime un document par doc_id ;
-- list_documents : liste les documents indexés.
+- remove_document : supprime un document par doc_id (un document du corpus retiré reste exclu
+  des ingestions suivantes, sinon il réapparaîtrait au prochain déploiement) ;
+- list_documents / get_document / find_document_file : consultation depuis la page admin.
 Les chunks suspects (injection de prompt détectée) ne sont PAS indexés : ils sont
 journalisés et signalés dans le rapport renvoyé à l'admin.
 """
 
 import hashlib
+import json
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -17,7 +19,15 @@ from typing import Any
 import chromadb
 from sentence_transformers import SentenceTransformer
 
-from agent.config import CHROMA_COLLECTION, CHROMA_DIR, CHUNK_MAX_TOKENS, CORPUS_DIR, EMBEDDING_MODEL
+from agent.config import (
+    CHROMA_COLLECTION,
+    CHROMA_DIR,
+    CHUNK_MAX_TOKENS,
+    CORPUS_DIR,
+    EMBEDDING_MODEL,
+    EXCLUSIONS_PATH,
+    UPLOADS_DIR,
+)
 from agent.rag.chunker import chunk_paragraphs
 from agent.rag.extract import SUPPORTED_FORMATS, extract_document
 from agent.security import detect_injection
@@ -53,6 +63,42 @@ def file_hash(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16]
 
 
+def _load_exclusions() -> set[str]:
+    """doc_id retirés volontairement par l'admin."""
+    if not EXCLUSIONS_PATH.exists():
+        return set()
+    return set(json.loads(EXCLUSIONS_PATH.read_text(encoding="utf-8")))
+
+
+def _save_exclusions(doc_ids: set[str]) -> None:
+    """Enregistre la liste des doc_id exclus."""
+    EXCLUSIONS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    EXCLUSIONS_PATH.write_text(json.dumps(sorted(doc_ids)), encoding="utf-8")
+
+
+def _source_files() -> dict[str, Path]:
+    """Fichiers sources connus (corpus et ajouts admin), indexés par doc_id."""
+    files: dict[str, Path] = {}
+    for directory in (CORPUS_DIR, UPLOADS_DIR):
+        if directory.is_dir():
+            for path in sorted(directory.iterdir()):
+                if path.is_file() and path.suffix.lower() in SUPPORTED_FORMATS:
+                    files.setdefault(file_hash(path), path)
+    return files
+
+
+def find_document_file(doc_id: str) -> Path | None:
+    """Fichier source d'un document (uniquement dans data/corpus ou data/uploads), ou None."""
+    return _source_files().get(doc_id)
+
+
+def _origin(path: Path | None) -> str:
+    """« corpus » (fichier versionné), « ajout » (déposé via /admin) ou « inconnu »."""
+    if path is None:
+        return "inconnu"
+    return "corpus" if path.parent == CORPUS_DIR else "ajout"
+
+
 def _existing_doc_ids(where: dict[str, Any]) -> set[str]:
     """doc_id des chunks qui correspondent au filtre."""
     found = get_collection().get(where=where, include=["metadatas"])
@@ -66,6 +112,10 @@ def ingest_file(path: Path) -> dict[str, Any]:
         return {"filename": path.name, "status": "refuse", "detail": f"format {path.suffix} non supporté"}
     doc_id = file_hash(path)
     collection = get_collection()
+    # Ajout explicite d'un document précédemment retiré : il n'est plus exclu
+    exclusions = _load_exclusions()
+    if doc_id in exclusions:
+        _save_exclusions(exclusions - {doc_id})
 
     # Dédoublonnage : même contenu déjà indexé (quel que soit le nom) → rien à faire
     if _existing_doc_ids({"doc_id": doc_id}):
@@ -117,9 +167,16 @@ def ingest_file(path: Path) -> dict[str, Any]:
 
 
 def ingest_corpus(corpus_dir: Path = CORPUS_DIR) -> list[dict[str, Any]]:
-    """Ingère tous les documents supportés du dossier du corpus."""
+    """Ingère tous les documents supportés du dossier du corpus (sauf ceux retirés via /admin)."""
     files = sorted(path for path in Path(corpus_dir).iterdir() if path.suffix.lower() in SUPPORTED_FORMATS)
-    return [ingest_file(path) for path in files]
+    exclusions = _load_exclusions()
+    reports = []
+    for path in files:
+        if file_hash(path) in exclusions:
+            reports.append({"filename": path.name, "doc_id": file_hash(path), "status": "exclu", "chunks": 0, "suspects": []})
+        else:
+            reports.append(ingest_file(path))
+    return reports
 
 
 def remove_document(doc_id: str) -> int:
@@ -128,18 +185,53 @@ def remove_document(doc_id: str) -> int:
     found = collection.get(where={"doc_id": doc_id}, include=[])
     if found["ids"]:
         collection.delete(ids=found["ids"])
+        source = find_document_file(doc_id)
+        if _origin(source) == "corpus":  # fichier versionné conservé, mais exclu des prochaines ingestions
+            _save_exclusions(_load_exclusions() | {doc_id})
     log_event("suppression_document", doc_id=doc_id, chunks=len(found["ids"]))
     return len(found["ids"])
 
 
 def list_documents() -> list[dict[str, Any]]:
-    """Liste les documents indexés (un élément par doc_id, avec le nombre de chunks)."""
+    """Liste les documents indexés (un élément par doc_id, avec le nombre de chunks et l'origine)."""
     found = get_collection().get(include=["metadatas"])
+    files = _source_files()
     documents: dict[str, dict[str, Any]] = {}
     for metadata in found["metadatas"]:
-        entry = documents.setdefault(
-            metadata["doc_id"],
-            {"doc_id": metadata["doc_id"], "filename": metadata["filename"], "format": metadata["format"], "chunks": 0},
-        )
+        doc_id = metadata["doc_id"]
+        source = files.get(doc_id)
+        entry = documents.setdefault(doc_id, {
+            "doc_id": doc_id,
+            "filename": metadata["filename"],
+            "format": metadata["format"],
+            "chunks": 0,
+            "origin": _origin(source),
+            "size_bytes": source.stat().st_size if source else None,
+            "file_available": source is not None,
+        })
         entry["chunks"] += 1
     return sorted(documents.values(), key=lambda entry: entry["filename"])
+
+
+def get_document(doc_id: str) -> dict[str, Any] | None:
+    """Détail d'un document : ses passages indexés, dans l'ordre, avec section et page."""
+    found = get_collection().get(where={"doc_id": doc_id}, include=["documents", "metadatas"])
+    if not found["ids"]:
+        return None
+    passages = sorted(
+        (
+            {"chunk_index": meta["chunk_index"], "section": meta["section"], "page": meta["page"], "text": text}
+            for text, meta in zip(found["documents"], found["metadatas"], strict=True)
+        ),
+        key=lambda passage: passage["chunk_index"],
+    )
+    first = found["metadatas"][0]
+    source = find_document_file(doc_id)
+    return {
+        "doc_id": doc_id,
+        "filename": first["filename"],
+        "format": first["format"],
+        "origin": _origin(source),
+        "file_available": source is not None,
+        "passages": passages,
+    }

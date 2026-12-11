@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from agent import orchestrator
-from agent.orchestrator import Assistant, Turn
+from agent.orchestrator import Assistant, Turn, describe_tool_call
 from agent.prompts import MAX_STEPS_MESSAGE, OUT_OF_SCOPE_MESSAGE
 from agent.registry import build_registry
 from agent.router import RouteDecision
@@ -201,6 +201,56 @@ async def test_answer_citing_another_customer_order_is_replaced() -> None:
     assert await assistant._validate_answer(session, "Votre commande VM-1001 est livrée.") == "Votre commande VM-1001 est livrée."
     replaced = await assistant._validate_answer(session, "La commande VM-1004 de Sophie est livrée.")
     assert "VM-1004" not in replaced
+
+
+async def test_progress_events_follow_the_agent(monkeypatch: pytest.MonkeyPatch) -> None:
+    assistant, session = make_assistant(), Session("C001")
+    answers = iter([tool_call_message("store__get_order", {"order_id": "VM-1001"}), text_message("Livrée.")])
+
+    async def fake_route(question, history):
+        return DECISION
+
+    async def scripted_llm(*args, **kwargs):
+        return next(answers)
+
+    async def fake_call(info, arguments, turn):
+        return "{}", False
+
+    monkeypatch.setattr(orchestrator, "route_question", fake_route)
+    monkeypatch.setattr(orchestrator, "complete", scripted_llm)
+    monkeypatch.setattr(assistant, "_call", fake_call)
+    monkeypatch.setattr(assistant, "_validate_answer", lambda session, answer: asyncio.sleep(0, answer))
+    events: list[dict[str, Any]] = []
+
+    async def collect(event: dict[str, Any]) -> None:
+        events.append(event)
+
+    result = await assistant.ask(session, "Où en est VM-1001 ?", progress=collect)
+    assert result["answer"] == "Livrée."
+    assert [event["type"] for event in events] == ["etape", "route", "etape", "outil", "etape"]
+    assert events[3]["label"] == "Lecture de la commande VM-1001" and events[3]["category"] == "store"
+
+
+async def test_failing_progress_callback_does_not_break_the_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+    assistant, session = make_assistant(), Session("C001")
+
+    async def fake_route(question, history):
+        return RouteDecision(route="HORS_SUJET")
+
+    async def broken(event: dict[str, Any]) -> None:
+        raise RuntimeError("navigateur déconnecté")
+
+    monkeypatch.setattr(orchestrator, "route_question", fake_route)
+    result = await assistant.ask(session, "Recette du romazava ?", progress=broken)
+    assert result["answer"] == OUT_OF_SCOPE_MESSAGE
+
+
+def test_tool_call_labels_are_readable() -> None:
+    assert describe_tool_call("services__compute_refund", {}) == "Calcul du remboursement"
+    assert describe_tool_call("services__convert_currency",
+                              {"amount": 128, "from_currency": "EUR", "to_currency": "MGA"}) == "Conversion de 128 EUR en MGA"
+    assert describe_tool_call("search_policies", {"query": "délai de retour"}).startswith("Consultation des politiques")
+    assert describe_tool_call("store__inconnu", {}) == "Consultation d'un service"
 
 
 def test_detection_and_sanitize() -> None:
