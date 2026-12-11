@@ -9,8 +9,8 @@ artisanat, produits du terroir). Il répond aux clients en combinant :
 - un **routeur** (petit LLM) qui classe chaque question (RAG, MCP, HYBRIDE, HORS_SUJET, CLARIFICATION)
   et ne donne à l'agent que les outils utiles.
 
-**Démo en ligne** : <https://varotra.72-62-195-94.nip.io/chat>
-(le domaine `varotra.andrianantenaina-angelo.site` pointera vers la même application).
+**Démo en ligne** : <https://agent-varotra.andrianantenaina-angelo.site/chat>
+(également accessible sur <https://varotra.72-62-195-94.nip.io/chat>).
 
 Clients de test (l'authentification est simulée : on choisit le client dans la liste) :
 
@@ -96,6 +96,23 @@ Les actions d'écriture (`create_claim`) ne sont jamais exécutées directement 
 Arborescence : `agent/` (configuration, routeur, registre, orchestrateur, sécurité, RAG), `mcp_servers/`
 (les deux serveurs), `app/` (CLI, API, pages HTML), `data/corpus/` (documents), `scripts/` (base, PDF, calibrage),
 `eval/` (questions et script d'évaluation), `tests/`, `deploy/` (systemd, nginx, script de déploiement).
+
+### Interfaces web
+
+- **Chat client** (`/chat`) : pendant que l'agent travaille, la page affiche en direct ce qu'il fait
+  (« Lecture de la commande VM-1001 », « Calcul du remboursement », « Conversion de 128 EUR en MGA »…).
+  Ces étapes arrivent par Server-Sent Events (`POST /api/chat/stream`), émises par l'orchestrateur à chaque
+  routage et à chaque appel d'outil. Après la réponse, elles restent consultables dans
+  « Comment j'ai trouvé cette réponse », avec les sources citées. Boutons Confirmer / Annuler pour les actions.
+  `POST /api/chat` (réponse en une fois) reste disponible.
+- **Administration** (`/admin`, protégée) : dépôt d'un document (glisser-déposer), liste des documents
+  indexés avec leur origine, lecteur qui montre **exactement les passages indexés** (ce que l'assistant peut
+  retrouver), avec recherche dans le document, ouverture du fichier original, et retrait confirmé.
+  Un fichier ajouté via cette page est supprimé du disque ; un fichier du corpus versionné est conservé mais
+  exclu des ingestions suivantes (`data/chroma/exclusions.json`), pour qu'il ne réapparaisse pas au
+  prochain déploiement. Le déposer de nouveau le réintègre.
+- Pages responsives (mobile et ordinateur), sans framework ni étape de build ; tout contenu venant du serveur
+  est inséré avec `textContent` (aucun HTML interprété).
 
 ## 4. Choix techniques
 
@@ -203,9 +220,10 @@ Lecture honnête de ce résultat :
 Conclusion : des critères par mots-clés sont utiles pour détecter les régressions, mais ne remplacent pas la
 relecture des réponses (une évaluation par LLM-juge serait l'étape suivante).
 
-Tests unitaires (`make test`, 45 tests, sans appel réseau) : découpage, barème de remboursement, isolement des
+Tests unitaires (`make test`, 50 tests, sans appel OpenAI) : découpage, barème de remboursement, isolement des
 clients dans la base, validation des arguments, dispatcher (tool non autorisé, confirmation avant écriture,
-encapsulation des résultats, réponse mentionnant la commande d'un autre client).
+encapsulation des résultats, réponse mentionnant la commande d'un autre client, événements de progression),
+consultation et retrait des documents (exclusion persistante des documents du corpus).
 
 ## 7. Objectifs atteints / non atteints
 
@@ -218,11 +236,11 @@ encapsulation des résultats, réponse mentionnant la commande d'un autre client
 | Refus de répondre hors corpus | ✅ | seuil calibré ; frontière étroite (marge 0,003) |
 | Résistance aux injections (document piégé, réclamation) | ✅ partiel | détection par expressions régulières, contournable ; la défense principale est l'encapsulation + le prompt + les contrôles du code |
 | Confirmation avant écriture | ✅ | |
-| Interface web + gestion de la base de connaissances | ✅ | page admin protégée (upload, liste, suppression) |
+| Interface web + gestion de la base de connaissances | ✅ | chat responsive avec étapes en direct ; admin protégée (ajout, lecture des passages, fichier original, retrait) |
 | Évaluation automatique | ✅ | 13/14 ; un faux positif détecté et corrigé (voir § 6) |
 | Déploiement public HTTPS | ✅ | nginx + systemd sur un VPS |
 | Authentification réelle des clients | ❌ | hors périmètre : sélection du client simulée |
-| Streaming des réponses | ❌ | réponses complètes en 5 à 13 s ; le streaming améliorerait le ressenti |
+| Streaming des réponses | ✅ partiel | les étapes de l'agent sont envoyées en direct ; le texte final arrive en une fois (pas de streaming token par token) |
 
 ## 8. Limites connues et pistes d'amélioration
 
@@ -237,7 +255,9 @@ encapsulation des résultats, réponse mentionnant la commande d'un autre client
   Piste : Redis.
 - **Taux de change** : API Frankfurter sans garantie de service, taux de repli fixes si indisponible (signalé
   dans la réponse via le champ `source`).
-- **Latence** des questions hybrides (plusieurs allers-retours LLM) : streaming, appels d'outils en parallèle.
+- **Latence** des questions hybrides (plusieurs allers-retours LLM) : étapes affichées en direct, mais le texte final
+  arrive en une fois. Pistes : streaming token par token, appels d'outils en parallèle.
+- **Polices Google Fonts** chargées depuis Google : à auto-héberger en production (vie privée, disponibilité).
 
 ## 9. Déploiement
 
@@ -257,7 +277,7 @@ Internet ──HTTPS──> nginx (443, Let's Encrypt) ──> 127.0.0.1:8000  F
   sans arrêter le serveur.
 - Fichiers : `deploy/varotra-api.service`, `deploy/varotra-services.service`, `deploy/nginx-varotra.conf`
   (site HTTPS), `deploy/nginx-varotra-http.conf` (HTTP seul, le temps d'obtenir le certificat),
-  `deploy/nginx-varotra-domaine.conf` (domaine personnel), `deploy/deploy.sh`.
+  `deploy/nginx-varotra-domaine.conf` (domaine `agent-varotra.andrianantenaina-angelo.site`), `deploy/deploy.sh`.
 
 Première installation du site nginx (certificat Let's Encrypt par webroot, sans toucher aux autres sites) :
 
@@ -271,7 +291,9 @@ sudo nginx -t && sudo systemctl reload nginx
 ```
 
 Le domaine personnel suit la même procédure avec `nginx-varotra-domaine.conf` (fichier `varotra-domaine.conf`,
-certificat `varotra-domaine`), une fois que son enregistrement DNS A pointe vers le VPS.
+certificat `agent-varotra`), une fois que son enregistrement DNS A pointe vers le VPS.
+Le streaming des étapes passe par nginx sans configuration particulière : l'API envoie l'en-tête
+`X-Accel-Buffering: no`, qui désactive la mise en tampon pour cette seule réponse.
 
 Redéployer après un `git push` :
 
