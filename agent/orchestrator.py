@@ -167,7 +167,8 @@ class Assistant:
 
         await turn.notify({"type": "etape", "label": "Analyse de votre question"})
         decision = await route_question(question, session.history)
-        await turn.notify({"type": "route", "route": decision.route, "categories": decision.categories})
+        await turn.notify({"type": "route", "route": decision.route, "categories": decision.categories,
+                           "reason": decision.reason})
         log_event("route_predite", session.session_id, route=decision.route, categories=decision.categories,
                   order_id=decision.order_id, reason=decision.reason, fallback=decision.fallback)
         if decision.route == "HORS_SUJET":

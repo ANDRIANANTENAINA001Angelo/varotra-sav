@@ -103,7 +103,11 @@ Arborescence : `agent/` (configuration, routeur, registre, orchestrateur, sécur
   (« Lecture de la commande VM-1001 », « Calcul du remboursement », « Conversion de 128 EUR en MGA »…).
   Ces étapes arrivent par Server-Sent Events (`POST /api/chat/stream`), émises par l'orchestrateur à chaque
   routage et à chaque appel d'outil. Après la réponse, elles restent consultables dans
-  « Comment j'ai trouvé cette réponse », avec les sources citées. Boutons Confirmer / Annuler pour les actions.
+  un repli sous la réponse, avec les sources citées. Sous chaque réponse, la **route** reste visible (badge
+  `RAG`, `MCP`, `HYBRIDE`, `HORS_SUJET`, `CLARIFICATION`) ; le repli montre la **raison du routage** donnée par le
+  routeur et un **journal technique** horodaté (catégories autorisées par le routeur et réellement utilisées,
+  outils appelés, durée, session), le même contenu que les logs `logs/events_*.jsonl`.
+  Boutons Confirmer / Annuler pour les actions.
   `POST /api/chat` (réponse en une fois) reste disponible.
 - **Administration** (`/admin`, protégée) : dépôt d'un document (glisser-déposer), liste des documents
   indexés avec leur origine, lecteur qui montre **exactement les passages indexés** (ce que l'assistant peut

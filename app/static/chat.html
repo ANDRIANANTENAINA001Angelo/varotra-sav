@@ -118,7 +118,28 @@
     details.trace { margin-top: 10px; font-size: .875rem; color: var(--muted); }
     details.trace summary { cursor: pointer; width: fit-content; border-radius: 6px; }
     details.trace summary:hover { color: var(--ink); }
-    details.trace .route { margin: 8px 0 0; }
+    details.trace summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; list-style: none; }
+    details.trace summary::-webkit-details-marker { display: none; }
+    details.trace summary::after { content: "Afficher"; text-decoration: underline; text-underline-offset: 2px; }
+    details.trace[open] > summary::after { content: "Masquer"; }
+    .route-badge {
+      font-size: .75rem; font-weight: 700; letter-spacing: .02em; border-radius: 6px; padding: 2px 8px;
+      background: #E3EFEB; color: var(--ravinala-dark);
+    }
+    .route-badge.HYBRIDE { background: #FBE9B6; color: #6B4E0A; }
+    .route-badge.MCP { background: #DCE6EF; color: #20425E; }
+    .route-badge.HORS_SUJET, .route-badge.ERREUR { background: #F6DED7; color: #8A2F1C; }
+    .route-badge.CLARIFICATION, .route-badge.CONFIRMATION { background: #E6E9EA; color: #3E4E51; }
+    .trace-body { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #F5F8F7; }
+    .reason { margin: 0 0 6px; color: var(--ink); }
+    .reason strong { font-weight: 700; }
+    details.log { margin-top: 10px; }
+    details.log summary { cursor: pointer; width: fit-content; }
+    details.log pre {
+      margin: 8px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--ink); color: #D6E6E2;
+      font: .75rem/1.6 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere;
+      max-height: 260px; overflow-y: auto;
+    }
 
     .confirm { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .btn { border-radius: 10px; padding: 9px 16px; cursor: pointer; border: 1px solid var(--ravinala); background: var(--paper); color: var(--ravinala-dark); font-weight: 700; }
@@ -379,6 +400,8 @@
     const started = performance.now();
     const timer = setInterval(() => { elapsed.textContent = Math.round((performance.now() - started) / 1000) + " s"; }, 1000);
     const history = [];
+    const log = [];  // journal technique : chaque événement reçu, horodaté depuis l'envoi
+    const stamp = () => ((performance.now() - started) / 1000).toFixed(1) + " s";
 
     function finishCurrent() {
       const current = steps.querySelector(".step.current");
@@ -390,6 +413,8 @@
 
     return {
       history,
+      log,
+      record(line) { log.push(`+${stamp()}  ${line}`); },  // ex. « +2.3 s  outil : store__get_order »
       add(label, category) {
         if (history.length && history[history.length - 1].label === label) return;
         finishCurrent();
@@ -415,13 +440,24 @@
       }
       bubble.appendChild(box);
     }
+    // Route toujours visible (badge) ; raison, étapes et journal technique dans un repli
     const toolSteps = activity.history.filter((step) => step.category);
-    if (!toolSteps.length) return;
     const details = el("details", "trace");
     const seconds = (data.duration_ms / 1000).toLocaleString("fr-FR", { maximumFractionDigits: 1 });
     const count = toolSteps.length;
-    details.appendChild(el("summary", "", `Comment j'ai trouvé cette réponse (${count} vérification${count > 1 ? "s" : ""}, ${seconds} s)`));
-    details.appendChild(el("p", "route", ROUTE_LABELS[data.route] || data.route));
+    const summary = el("summary");
+    summary.append(
+      el("span", `route-badge ${data.route}`, data.route),
+      el("span", "", `${ROUTE_LABELS[data.route] || data.route}, ${count} vérification${count > 1 ? "s" : ""}, ${seconds} s`),
+    );
+    details.appendChild(summary);
+    const body = el("div", "trace-body");
+    details.appendChild(body);
+    if (data.route_reason) {
+      const reason = el("p", "reason");
+      reason.append(el("strong", "", "Raison du routage : "), document.createTextNode(data.route_reason));
+      body.appendChild(reason);
+    }
     const list = el("ul", "steps");
     for (const step of toolSteps) {
       const item = el("li", "step done");
@@ -430,7 +466,23 @@
       item.append(mark, el("span", "", step.label), el("span", "kind", step.category ? CATEGORY_NAMES[step.category] : ""));
       list.appendChild(item);
     }
-    details.appendChild(list);
+    if (toolSteps.length) body.appendChild(list);
+
+    const log = el("details", "log");
+    log.appendChild(el("summary", "", "Journal technique"));
+    const lines = [
+      `session : ${data.session_id}`,
+      `route_predite : ${data.route}`,
+      `categories_routeur : ${(data.categories || []).join(", ") || "aucune"}`,
+      `categories_utilisees : ${(data.categories_used || []).join(", ") || "aucune"}`,
+      `outils_appeles : ${(data.tools_called || []).join(", ") || "aucun"}`,
+      `raison : ${data.route_reason || "-"}`,
+      `duree : ${data.duration_ms} ms`,
+      "",
+      ...activity.log,
+    ];
+    log.appendChild(el("pre", "", lines.join("\n")));
+    body.appendChild(log);
     bubble.appendChild(details);
   }
 
@@ -452,10 +504,19 @@
 
   // ---------- échange avec le serveur (Server-Sent Events) ----------
   function handleEvent(event, activity) {
-    if (event.type === "etape") activity.add(event.label);
-    else if (event.type === "outil") activity.add(event.label, event.category);
-    else if (event.type === "route") activity.add(ROUTE_LABELS[event.route] || event.route);
-    else if (event.type === "reponse") return event;
+    if (event.type === "etape") {
+      activity.record(`étape : ${event.label}`);
+      activity.add(event.label);
+    } else if (event.type === "outil") {
+      activity.record(`outil : ${event.tool} (${event.label})`);
+      activity.add(event.label, event.category);
+    } else if (event.type === "route") {
+      activity.record(`route : ${event.route} [${(event.categories || []).join(", ")}]`);
+      activity.add(ROUTE_LABELS[event.route] || event.route);
+    } else if (event.type === "reponse") {
+      activity.record(`réponse : ${event.duration_ms} ms`);
+      return event;
+    }
     return null;
   }
 
