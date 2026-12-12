@@ -12,6 +12,13 @@ artisanat, produits du terroir). Il répond aux clients en combinant :
 **Démo en ligne** : <https://agent-varotra.andrianantenaina-angelo.site/chat>
 (également accessible sur <https://varotra.72-62-195-94.nip.io/chat>).
 
+**Étude de cas détaillée** (contexte, architecture, évaluation, limites) :
+<https://www.andrianantenaina-angelo.site/projets/assistant-sav-ia-ecommerce/rag-mcp-openai/>
+— version anglaise : <https://www.andrianantenaina-angelo.site/en/projects/assistant-sav-ia-ecommerce/rag-mcp-openai/>.
+Projet réalisé par Angelo ANDRIANANTENAINA, développeur IA freelance :
+[développement d'agents IA, RAG & MCP](https://www.andrianantenaina-angelo.site/services/developpement-agents-ia-rag-mcp/),
+y compris en sous-traitance pour les agences.
+
 Clients de test (l'authentification est simulée : on choisit le client dans la liste) :
 
 | Client | Nom | Pays | Commandes intéressantes |
